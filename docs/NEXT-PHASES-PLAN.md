@@ -392,6 +392,18 @@ HOW-TO-DEPLOY. Because checkov cannot guard the setting, `TestNoCosmosKeys` in t
 boundary suite does. It went red with the approvals account's keys switched back on.
 Not applied to a real account (see P2.1).
 
+**Found while mapping traces for P3.1: Azure wiring (fixed, 2026-11-29).** Three function
+apps served a different path from the URL their module published. The validator served
+`/api/approval_validator` but was called at `/api/validate`. The executor served
+`/api/approval_executor` but was called at `/api/execute`. The trace emitter served
+`/api/emit_trace` but was called at `/api/trace`. The routes now match the URLs, which leaves
+`modules/approval` untouched. Separately, the workflow's success record sent `cost_usd` and
+`total_tokens` as top-level fields, and `emit_trace` dropped them, so the daily cost alert
+had nothing to sum. That record now sends the model step's response under `decision`. Its
+outcomes `approved` and `rejected_by_validator` became `success` and `rejected`; before, they
+were stored as `other:`. `src/tests/test_wiring.py` checks all three seams. It failed five
+ways against the old code. Not run against a real deployment (see P2.1).
+
 **Declined: a Kubernetes or fifth-cloud tree.** It adds a tree to keep at parity without
 teaching a property the existing four do not.
 

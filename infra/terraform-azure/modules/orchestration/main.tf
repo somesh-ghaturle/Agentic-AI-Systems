@@ -295,9 +295,14 @@ resource "azurerm_logic_app_action_custom" "check_loop_bound" {
                 body = {
                   event_type     = "request_complete"
                   correlation_id = "@triggerBody()?['correlation_id']"
-                  outcome        = "approved"
-                  cost_usd       = "@body('Reason')?['cost_usd']"
-                  total_tokens   = "@body('Reason')?['total_tokens']"
+                  # `success` and `rejected` below, not `approved` and
+                  # `rejected_by_validator`: emit_trace keeps only the outcomes in its
+                  # KNOWN_OUTCOMES and stores anything else as `other:<value>`.
+                  outcome = "success"
+                  # The model step's whole response, under `decision`, which is where
+                  # emit_trace reads usage from. Top-level cost_usd and total_tokens were
+                  # dropped by emit_trace, so the daily cost alert summed nothing.
+                  decision = "@body('Reason')"
                 }
               })
               runAfter = { AwaitHumanApproval = ["Succeeded"] }
@@ -326,7 +331,7 @@ resource "azurerm_logic_app_action_custom" "check_loop_bound" {
                   body = {
                     event_type     = "request_complete"
                     correlation_id = "@triggerBody()?['correlation_id']"
-                    outcome        = "rejected_by_validator"
+                    outcome        = "rejected"
                     reason         = "@body('ValidateProposal')?['reason']"
                   }
                 })
