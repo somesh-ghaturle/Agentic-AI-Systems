@@ -183,10 +183,10 @@ Analytics line, a Cloud Logging entry, or a Snowflake `TRACES` row.
 [tests/test_trace_export.py](../../tests/test_trace_export.py) runs each tree's own Tracer
 through the export and grades the result, so a rename in a tree turns that suite red.
 
-Write access is decided by tool name, not by whether the tool announced itself. The default
-list, `write_tools=("process_refund",)`, is the example deployment's one write tool; pass your
-own. A write tool that ran without emitting `write_executed` still reaches
-`write_requires_prior_approval` as a write. It never passes as a read.
+Access fails closed. Only the read tools you name count as reads. The default,
+`read_tools=("retrieve",)`, is the example deployment's one read tool; pass your own. Any
+other tool counts as a write, whether or not it emitted `write_executed`, and has to show an
+approval. A forgotten read tool costs a false alarm. It never lets a write pass as a read.
 
 Two limits. The trees carry no sequence number, so order comes from a millisecond clock on
 each handler's host. A few milliseconds of skew can reorder steps that run close together,

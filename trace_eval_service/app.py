@@ -31,6 +31,9 @@ class TraceRequest(BaseModel):
     # A deployed tree's records as its Tracer or log sink produced them (aws, azure, gcp,
     # snowflake). Omitted means `trace` is already in trace-eval's own schema.
     source: str | None = None
+    # The deployment's read tools. Any other tool counts as a write and must show an
+    # approval, so a missing entry is a false alarm, never a pass. Default: the example's.
+    read_tools: list[str] | None = None
 
     @property
     def answer_must_mention(self) -> tuple[str, ...]:
@@ -55,7 +58,8 @@ class ScoreResponse(BaseModel):
 class _SyntheticRun:
     def __init__(self, request: TraceRequest):
         if request.source:
-            self.trace_lines = export_lines(request.trace, request.source)
+            options = {} if request.read_tools is None else {"read_tools": request.read_tools}
+            self.trace_lines = export_lines(request.trace, request.source, **options)
         else:
             self.trace_lines = [
                 line if isinstance(line, str) else json.dumps(line, sort_keys=True)
