@@ -82,6 +82,9 @@ class Tracer:
             "correlation_id": self.correlation_id,
             "step": fields.pop("step", self.default_step),
             "timestamp": now_iso(),
+            # Milliseconds, for ordering. `timestamp` is second-resolution, and the claim and
+            # the write it authorizes routinely land in the same second (P3.1).
+            "ts_ms": int(time.time() * 1000),
         }
         record.update({k: v for k, v in fields.items() if v is not None})
 

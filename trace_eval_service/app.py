@@ -8,13 +8,14 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples" / "trace-eval"))
 
 from traceeval import Case, score_output
 from traceeval import score_trace as score_trace_path
+from traceeval.export import TREES, export_lines
 
 app = FastAPI(title="Trace Eval Service")
 
@@ -27,6 +28,9 @@ class TraceRequest(BaseModel):
     expected_terminal: str = "pending"
     request: str = ""
     case_name: str = "service-scored"
+    # A deployed tree's records as its Tracer or log sink produced them (aws, azure, gcp,
+    # snowflake). Omitted means `trace` is already in trace-eval's own schema.
+    source: str | None = None
 
     @property
     def answer_must_mention(self) -> tuple[str, ...]:
@@ -50,15 +54,21 @@ class ScoreResponse(BaseModel):
 
 class _SyntheticRun:
     def __init__(self, request: TraceRequest):
-        self.trace_lines = [
-            line if isinstance(line, str) else json.dumps(line, sort_keys=True)
-            for line in request.trace
-        ]
+        if request.source:
+            self.trace_lines = export_lines(request.trace, request.source)
+        else:
+            self.trace_lines = [
+                line if isinstance(line, str) else json.dumps(line, sort_keys=True)
+                for line in request.trace
+            ]
         self.answer = request.expected_answer or ""
         self.case = Case(
             name=request.case_name,
             request=request.request or request.expected_answer or "service score",
-            expected_intent=request.expected_intent or "research",
+            # The trees route with a model, not trace-eval's keyword classifier, so they emit
+            # no request.classified. Checking a route they never record would fail every run.
+            expected_intent=request.expected_intent
+            or (None if request.source else "research"),
             expected_terminal=request.expected_terminal,
             answer_must_mention=request.answer_must_mention,
         )
@@ -71,6 +81,8 @@ async def healthz() -> dict[str, str]:
 
 @app.post("/score", response_model=ScoreResponse)
 async def score_trace(request: TraceRequest) -> ScoreResponse:
+    if request.source and request.source not in TREES:
+        raise HTTPException(422, f"unknown source {request.source!r}; expected {sorted(TREES)}")
     run = _SyntheticRun(request)
     path_verdict = score_trace_path(run)
     answer_verdict = score_output(run)

@@ -359,6 +359,33 @@ obvious starting point), add a thin per-tree export that maps onto it, and point
 `trace_eval_service` at the result. This is the item that connects the examples to the
 infrastructure.
 
+*Done (2026-11-29).* The schema is the one trace-eval already grades: `trace_id`, `seq`,
+`event`. Usage fields take OpenTelemetry GenAI names. The trees keep their own names, because
+their alerts match them literally, and `examples/trace-eval/traceeval/export.py` maps each
+tree onto the schema. `trace_eval_service` takes a `source` field and runs the export before
+scoring. `tests/test_trace_export.py` drives each tree's real Tracer through it.
+
+Connecting the two exposed two gaps in the trees, and both are fixed:
+
+- **No claim-time event.** The executors record the approval only in `approval_resolved`,
+  which is written after the write runs. Graded, every correct run failed
+  `write_requires_prior_approval`: the approval looked like a receipt, not an authorization.
+  All three executors now emit `approval_claimed` at the claim, before they invoke the write
+  tool. A static test checks that order.
+- **Only second-resolution timestamps.** A claim and its write routinely land in the same
+  second. Every record now carries `ts_ms` as well. The field is additive, and no alert reads
+  it.
+
+trace-eval's terminal-state inference also had to change. It counted any trace with a
+proposal as pending; a tree's approved run has both a proposal and a completion, so it now
+counts as completed.
+
+Broken on purpose, each was caught: a renamed GCP terminal event, `ts_ms` removed from Azure,
+the AWS claim emit deleted, a run with no claim, a write tool mapped as a read, and a write in
+one run vouching for an unapproved write in another. Still open: the trees carry no sequence
+number, so ordering relies on each handler's clock, and `trace_is_intact` cannot see a dropped
+record. Not run against a real deployment (see P2.1).
+
 **P3.2 — Evaluation set.** Add an opt-in script that records traces from a real model and
 scores them, kept out of CI because it needs a key. Keep the "no benchmark numbers" stance:
 publish the cases and the method, not a score.
