@@ -19,7 +19,7 @@ app = func.FunctionApp()
 # (auth_settings_v2, require_authentication = true) rejects unauthorized callers before the
 # host routes the request, so a function key would be a second, weaker credential guarding
 # something Entra already guards — and one that lives in app settings where it can leak.
-@app.route(route="approval_executor", methods=["POST"], auth_level=func.AuthLevel.ANONYMOUS)
+@app.route(route="execute", methods=["POST"], auth_level=func.AuthLevel.ANONYMOUS)
 def approval_executor(req: func.HttpRequest) -> func.HttpResponse:
     body, status = handler.run(request_json(req))
     return json_response(body, status=status)
