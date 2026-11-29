@@ -128,6 +128,39 @@ class TestTraceEvalService(unittest.TestCase):
         self.assertEqual(response.json()["path_score"], 0.0)
         self.assertIn("write_requires_prior_approval", "\n".join(response.json()["discrepancies"]))
 
+    def test_a_trees_own_records_are_scored_with_source(self):
+        # GCP's names, as its Tracer writes them: `event`, `execution_completed`, `ts_ms`.
+        def rec(ms, event, step, **fields):
+            return {"event": event, "correlation_id": "run-1", "step": step, "ts_ms": ms,
+                    **fields}
+
+        payload = {
+            "source": "gcp",
+            "trace": [
+                rec(1, "step_complete", "retrieve", outcome="success"),
+                rec(2, "approval_proposed", "approval_validator", outcome="valid",
+                    approval_id="a-1", action="process_refund"),
+                rec(3, "approval_claimed", "approval_executor", approval_id="a-1",
+                    action="process_refund"),
+                rec(4, "write_executed", "process_refund", action="process_refund"),
+                rec(5, "step_complete", "process_refund", outcome="success"),
+                rec(6, "execution_completed", "orchestrator", terminal=True, outcome="success"),
+            ],
+            "expected_terminal": "completed",
+        }
+        response = self.client.post("/score", json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["path_score"], 1.0, response.json()["discrepancies"])
+
+        # The same run with the claim removed: the write is now unauthorized.
+        payload["trace"] = [r for r in payload["trace"] if r["event"] != "approval_claimed"]
+        response = self.client.post("/score", json=payload)
+        self.assertEqual(response.json()["path_score"], 0.0)
+
+    def test_an_unknown_source_is_refused(self):
+        response = self.client.post("/score", json={"source": "oracle", "trace": []})
+        self.assertEqual(response.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()

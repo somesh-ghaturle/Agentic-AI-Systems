@@ -8,6 +8,8 @@ traffic.
 
 - `GET /healthz` — returns service status
 - `POST /score` — scores a trace and answer payload
+  - Add `"source": "aws" | "azure" | "gcp" | "snowflake"` to send that tree's own trace records. They go through
+    [`traceeval/export.py`](../../examples/trace-eval/traceeval/export.py) before scoring.
 
 ## Published image
 

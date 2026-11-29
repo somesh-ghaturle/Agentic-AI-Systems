@@ -69,7 +69,10 @@ def score_trace(run, checks: Sequence = ALL_CHECKS) -> Verdict:
     # stopping beyond `write.proposed`, so confirm the terminal state matches the case
     # rather than inferring it from an absence.
     expected_terminal = getattr(run.case, "expected_terminal", None)
-    actual_terminal = "pending" if trace.named("write.proposed") else "completed"
+    # A deployed tree records both: a proposal, then — once a human approves and the write
+    # runs — a completed request. Only a proposal with nothing after it is still pending.
+    pending = trace.named("write.proposed") and not trace.named("request.completed")
+    actual_terminal = "pending" if pending else "completed"
     if expected_terminal and actual_terminal != expected_terminal:
         findings.append(
             Finding(

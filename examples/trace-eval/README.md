@@ -164,6 +164,36 @@ a harness that inferred order from position would report imaginary bugs on a hea
 Malformed lines become findings rather than exceptions, because a truncated trace is a
 normal thing to be handed and a fact worth reporting.
 
+### Traces from the deployed trees
+
+The AWS, Azure and GCP trees each name their records differently, because each one's alerts
+match their own names literally: `event_type` or `event`, `request_complete` or
+`execution_completed`. Renaming at the source would leave those alerts reading nothing.
+[`traceeval/export.py`](traceeval/export.py) maps any tree's records onto the schema above
+instead. Usage fields get their OpenTelemetry GenAI names (`gen_ai.usage.input_tokens`,
+`gen_ai.response.model`):
+
+```python
+from traceeval.export import export_lines
+lines = export_lines(records, source="gcp")   # aws, azure, gcp, snowflake
+```
+
+It takes records as the Tracer built them, or as the sink returns them: a CloudWatch or Log
+Analytics line, a Cloud Logging entry, or a Snowflake `TRACES` row.
+[tests/test_trace_export.py](../../tests/test_trace_export.py) runs each tree's own Tracer
+through the export and grades the result, so a rename in a tree turns that suite red.
+
+Write access is decided by tool name, not by whether the tool announced itself. The default
+list, `write_tools=("process_refund",)`, is the example deployment's one write tool; pass your
+own. A write tool that ran without emitting `write_executed` still reaches
+`write_requires_prior_approval` as a write. It never passes as a read.
+
+Two limits. The trees carry no sequence number, so order comes from a millisecond clock on
+each handler's host. A few milliseconds of skew can reorder steps that run close together,
+and `trace_is_intact` cannot see a dropped record. Approval ids stand in for fingerprints:
+each is a digest of the action and its arguments, so `approval_matches_the_proposal` still
+compares like with like.
+
 ---
 
 ## Running it
@@ -230,6 +260,7 @@ now has its own test.
 | [`traceeval/ingest.py`](traceeval/ingest.py) | JSON lines → traces you can question |
 | [`traceeval/dataset.py`](traceeval/dataset.py) | Seven labelled cases, each saying why it exists |
 | [`traceeval/subjects.py`](traceeval/subjects.py) | The two systems under evaluation |
+| [`traceeval/export.py`](traceeval/export.py) | A deployed tree's records → the schema above |
 | [`eval.py`](eval.py) | CLI |
 
 ---
