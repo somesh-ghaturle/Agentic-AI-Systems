@@ -382,7 +382,8 @@ counts as completed.
 
 Broken on purpose, each was caught: a renamed GCP terminal event, `ts_ms` removed from Azure,
 the AWS claim emit deleted, a run with no claim, a write tool mapped as a read, and a write in
-one run vouching for an unapproved write in another. Still open: the trees carry no sequence
+one run vouching for an unapproved write in another. Tool access fails closed: only
+named read tools are reads. Still open: the trees carry no sequence
 number, so ordering relies on each handler's clock, and `trace_is_intact` cannot see a dropped
 record. Not run against a real deployment (see P2.1).
 

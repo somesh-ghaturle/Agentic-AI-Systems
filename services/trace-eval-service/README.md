@@ -10,6 +10,7 @@ traffic.
 - `POST /score` — scores a trace and answer payload
   - Add `"source": "aws" | "azure" | "gcp" | "snowflake"` to send that tree's own trace records. They go through
     [`traceeval/export.py`](../../examples/trace-eval/traceeval/export.py) before scoring.
+    `read_tools` names the deployment's read tools. Any other tool is graded as a write.
 
 ## Published image
 

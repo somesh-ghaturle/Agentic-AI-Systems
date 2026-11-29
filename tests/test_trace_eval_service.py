@@ -157,6 +157,22 @@ class TestTraceEvalService(unittest.TestCase):
         response = self.client.post("/score", json=payload)
         self.assertEqual(response.json()["path_score"], 0.0)
 
+    def test_read_tools_are_passed_to_the_export(self):
+        payload = {
+            "source": "aws",
+            "trace": [
+                {"event_type": "step_complete", "correlation_id": "r", "step": "lookup_order",
+                 "ts_ms": 1, "outcome": "success"},
+                {"event_type": "request_complete", "correlation_id": "r", "step": "orchestrator",
+                 "ts_ms": 2},
+            ],
+            "expected_terminal": "completed",
+        }
+        # Unnamed, lookup_order fails closed as an unapproved write; named, it is a read.
+        self.assertEqual(self.client.post("/score", json=payload).json()["path_score"], 0.0)
+        payload["read_tools"] = ["lookup_order"]
+        self.assertEqual(self.client.post("/score", json=payload).json()["path_score"], 1.0)
+
     def test_an_unknown_source_is_refused(self):
         response = self.client.post("/score", json={"source": "oracle", "trace": []})
         self.assertEqual(response.status_code, 422)

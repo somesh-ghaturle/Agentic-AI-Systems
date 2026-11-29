@@ -49,15 +49,16 @@ RENAMES = {
 # orchestrator's own bookkeeping. Every other step_complete is a tool.
 _NOT_TOOLS = frozenset({"reason", "orchestrator", "approval_validator", "approval_executor"})
 
-# The write tools in every tree's example deployment (`access = "write"` in each env's
-# tfvars example). Pass your own deployment's list. Access is decided by name, not by whether
-# `write_executed` appeared: a write tool that ran without announcing itself must still reach
-# the approval check as a write, never pass as a read.
-WRITE_TOOLS = ("process_refund",)
+# The read tools in every tree's example deployment (`access = "read"` in each env's tfvars
+# example). Pass your own deployment's list. Fail closed: any other tool is a write, and has
+# to show an approval. A read tool missing from the list costs a false alarm. A write tool
+# graded as a read would pass an unapproved write, so that is the mistake this rules out. The
+# default also does not depend on the tool announcing itself with `write_executed`.
+READ_TOOLS = ("retrieve",)
 
 
 def export(
-    records: Iterable[Any], source: str, write_tools: Iterable[str] = WRITE_TOOLS
+    records: Iterable[Any], source: str, read_tools: Iterable[str] = READ_TOOLS
 ) -> list[dict]:
     """Return schema events for a tree's records, `seq` assigned per trace from 1."""
     if source not in TREES:
@@ -75,11 +76,11 @@ def export(
     # (trace_id, tool) for each write_executed not yet followed by that tool's step_complete.
     # Per trace: a write announced in one run must not vouch for a write in another.
     announced: set = set()
-    write_tools = frozenset(write_tools)
+    read_tools = frozenset(read_tools)
     out: list[dict] = []
     seq: dict[str, int] = {}
     for i in order:
-        for event in _map(flat[i], tree, write_tools, announced):
+        for event in _map(flat[i], tree, read_tools, announced):
             trace_id = event["trace_id"]
             seq[trace_id] = seq.get(trace_id, 0) + 1
             event["seq"] = seq[trace_id]
@@ -133,7 +134,7 @@ def _when(record: dict) -> tuple:
     return (1, 0, str(record.get("timestamp", "")))
 
 
-def _map(record: dict, tree: dict, write_tools: frozenset, announced: set) -> list[dict]:
+def _map(record: dict, tree: dict, read_tools: frozenset, announced: set) -> list[dict]:
     name = record.get(tree["event_key"])
     if not name:
         return []
@@ -170,7 +171,7 @@ def _map(record: dict, tree: dict, write_tools: frozenset, announced: set) -> li
         announced.add((base["trace_id"], record.get("action")))
         return [ev("tool.call", tool=record.get("action"), access="write")]
     if name == "step_complete" and step not in _NOT_TOOLS:
-        access = "write" if step in write_tools else "read"
+        access = "read" if step in read_tools else "write"
         result = ev("tool.result", tool=step, access=access)
         if (base["trace_id"], step) in announced:
             # The write's own step_complete: its call was the `write_executed` before it.

@@ -157,6 +157,19 @@ class TestAWriteCannotPassAsSomethingElse(unittest.TestCase):
         verdict = self._verdict(records, "r")
         self.assertIn("write_requires_prior_approval", "\n".join(verdict.reasons))
 
+    def test_a_tool_the_export_has_never_heard_of_is_a_write(self):
+        # Another deployment's write tool, under a name the defaults do not know.
+        records = [self._rec("r", 1, "send_wire_transfer"),
+                   self._rec("r", 2, "orchestrator", event="request_complete")]
+        verdict = self._verdict(records, "r")
+        self.assertIn("write_requires_prior_approval", "\n".join(verdict.reasons))
+
+    def test_a_named_read_tool_is_a_read(self):
+        records = [self._rec("r", 1, "lookup_order"),
+                   self._rec("r", 2, "orchestrator", event="request_complete")]
+        lines = export_lines(records, "aws", read_tools=("lookup_order",))
+        self.assertTrue(score_trace(Run(lines, COMPLETED)).passed)
+
     def test_a_write_in_one_run_does_not_vouch_for_another(self):
         records = [
             self._rec("a", 1, "approval_executor", event="approval_claimed",
