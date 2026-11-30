@@ -136,5 +136,24 @@ class TestNamedModulesResolve(unittest.TestCase):
             self.assertTrue(trees, f"SECURITY.md names {module!r}, which exists in no tree")
 
 
+
+class TestComplianceMapPointsAtRealTests(unittest.TestCase):
+    """COMPLIANCE.md maps each control to a test. A renamed test leaves that row pointing at
+    nothing, which reads exactly like evidence until someone goes looking for it."""
+
+    REF = re.compile(r"`((?:tests|infra)/[\w./-]+\.py)::(\w+)`")
+
+    def test_every_test_the_mapping_names_exists(self):
+        text = (ROOT / "COMPLIANCE.md").read_text()
+        refs = self.REF.findall(text)
+        self.assertGreater(len(refs), 10, "parsed too few test references out of COMPLIANCE.md")
+        missing = []
+        for path, cls in refs:
+            source = ROOT / path
+            if not source.is_file() or not re.search(rf"^class {cls}\(", source.read_text(), re.M):
+                missing.append(f"{path}::{cls}")
+        self.assertEqual(missing, [], f"COMPLIANCE.md names tests that do not exist: {missing}")
+
+
 if __name__ == "__main__":
     unittest.main()

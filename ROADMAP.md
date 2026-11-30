@@ -23,7 +23,7 @@ Two supporting commitments follow from it:
 | Area | Where it stands |
 | --- | --- |
 | Examples | 25, stdlib-first; 25 with a suite in `tests/`. `ray-orchestrator`'s runs only where Ray is installed |
-| Tests | 501, running on both the 3.9 floor and current Python |
+| Tests | 502, running on both the 3.9 floor and current Python |
 | Architecture chapters | 4 disciplines — context, harness, evaluation, environment — plus patterns, building blocks, production principles |
 | Diagrams | 49 interactive HTML viewers, each embedded in its document as a GIF |
 | Terraform trees | 5 — AWS, Azure, GCP, Snowflake, and an opt-in cross-cloud hybrid POC |
@@ -106,8 +106,9 @@ Recorded so the absence reads as a decision rather than an oversight:
 - **No second IaC scanner, and no attempt at zero skips.** `checkov` has run on every PR
   since 2026-08-23, pinned and hard-failing, and this list claimed the opposite until
   2026-09-08. What is genuinely absent is a second opinion — tfsec, trivy — and any goal of
-  emptying the skip list: 99 findings across 44 rules are declined by policy, each named with
-  its reason in [`.checkov.yaml`](.checkov.yaml). CodeQL still has no HCL analyser, which is a
+  emptying the skip list: the findings declined by policy are each named with its reason in
+  [`.checkov.yaml`](.checkov.yaml), whose header carries the current count. This line used to
+  restate that count and went stale, so it no longer does. CodeQL still has no HCL analyser, which is a
   fact about CodeQL rather than a gap in coverage.
 - **No `terraform plan` in the checks.** Nothing that gates a pull request touches a cloud
   account, and the write-boundary suites read source instead. Since 2026-11-16 there is one

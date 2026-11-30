@@ -417,6 +417,17 @@ with the tier. Not run against a real deployment (see P2.1).
 control to the EU AI Act human-oversight article and the NIST AI RMF function it supports, and
 to the test in this tree that demonstrates it.
 
+*Done (2026-11-30).* [COMPLIANCE.md](../COMPLIANCE.md) has a table of seven controls. Each
+row names the EU AI Act provision it supports (Articles 12, 14 and 15) and the NIST AI RMF 1.0
+subcategory (MAP 3.5, MEASURE 2.7 and 2.8, MANAGE 2.4 and 4.1). The wording was checked
+against the article pages and NIST's AI RMF Core page. Each row also names the tests that
+demonstrate the control. `TestComplianceMapPointsAtRealTests` fails if a named test does not
+exist; it went red with one name misspelled. A gaps list says what is not demonstrated: a
+second approver (P3.3), a system-wide stop, the overseer's competence, legal retention
+periods, and organisational policy. Article 26(6)'s retention period is not quoted, because
+its text could not be checked verbatim. "Supports", not "complies": whether Article 14
+applies at all depends on whether the system is high-risk, which is a question about its use.
+
 **P3.6 — Approvals account keys.** `modules/approval` leaves key-based authentication on,
 with a comment saying the provider attribute was deprecated. `local_authentication_enabled`
 is the replacement and `modules/state` already uses it. Before setting it: confirm every
