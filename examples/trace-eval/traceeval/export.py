@@ -141,7 +141,8 @@ def _map(record: dict, tree: dict, read_tools: frozenset, announced: set) -> lis
     attrs = {
         RENAMES.get(k, k): v
         for k, v in record.items()
-        if k not in (tree["event_key"], "correlation_id", "terminal", "ts_ms")
+        # ts_ms is kept: the approval-fatigue checks read it.
+        if k not in (tree["event_key"], "correlation_id", "terminal")
     }
     base = {"trace_id": str(record.get("correlation_id") or "unknown"), "source_event": name}
 

@@ -93,7 +93,14 @@ def _approve(key, task_token, approver, tracer):
     # Recorded at the claim, before the write tool is invoked. approval_resolved comes after
     # the write, so on its own a trace shows the approval as a receipt, not an authorization,
     # and trace-eval's write_requires_prior_approval rightly fails it (P3.1).
-    tracer.emit("approval_claimed", approval_id=key["approval_id"], action=action)
+    # approver feeds trace-eval's approval-fatigue checks (P3.4). Read defensively: the
+    # claim is already taken, and a malformed callback must not strand it here.
+    tracer.emit(
+        "approval_claimed",
+        approval_id=key["approval_id"],
+        action=action,
+        approver=approver.get("user_id") if isinstance(approver, dict) else None,
+    )
     arguments = from_item(record.get("arguments") or {})
 
     # Belt and braces: the fingerprint the validator computed over the arguments a human
