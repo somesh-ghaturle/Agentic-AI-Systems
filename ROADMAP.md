@@ -22,8 +22,8 @@ Two supporting commitments follow from it:
 
 | Area | Where it stands |
 | --- | --- |
-| Examples | 24, stdlib-first; 24 with a suite in `tests/`. `ray-orchestrator`'s runs only where Ray is installed |
-| Tests | 483, running on both the 3.9 floor and current Python |
+| Examples | 25, stdlib-first; 25 with a suite in `tests/`. `ray-orchestrator`'s runs only where Ray is installed |
+| Tests | 501, running on both the 3.9 floor and current Python |
 | Architecture chapters | 4 disciplines — context, harness, evaluation, environment — plus patterns, building blocks, production principles |
 | Diagrams | 49 interactive HTML viewers, each embedded in its document as a GIF |
 | Terraform trees | 5 — AWS, Azure, GCP, Snowflake, and an opt-in cross-cloud hybrid POC |

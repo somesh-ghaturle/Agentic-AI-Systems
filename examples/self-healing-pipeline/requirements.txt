@@ -1,0 +1,4 @@
+# No external dependencies. Standard library only, Python 3.9+.
+#
+# The model is optional and reached over HTTP with urllib, so the example and its tests run
+# with no model, no key and no network. `--model phi3` talks to a local Ollama if one is up.

@@ -289,6 +289,7 @@ The model layer is the one place the trees diverge on vendor: AWS calls Claude o
 - [checkpoint-agent](examples/checkpoint-agent/README.md) — crash recovery that resumes without repeating the work it already paid for
 - [approval-gate-fuzzing](examples/approval-gate-fuzzing/README.md) — 385 generated attacks against the gate with the model assumed compromised, so "it refuses" is a test result rather than a belief, plus six broken gates the fuzzer must find, a race among them
 - [eval-red-teaming](examples/eval-red-teaming/README.md) — one compromised model, three gates, graded by the writes that ran rather than the answer; the two graders disagree on 9 of 21 runs
+- [self-healing-pipeline](examples/self-healing-pipeline/README.md) — a model may propose a schema repair, never apply one; the names-only check it replaces loads wrong data on four of six batches
 
 **Minimal references** — short scripts showing one idea each:
 

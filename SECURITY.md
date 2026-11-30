@@ -73,6 +73,11 @@ incident.
   that it does. That path is the subject, not a vulnerability. A `drift()` that fails to report a
   fact the reviewer was shown, or an `execute_bound()` that runs while drift is non-empty, is a
   real bug and is in scope.
+- **`examples/self-healing-pipeline/`** — a model proposes a schema repair and the pipeline may
+  not apply it unapproved. The walkthrough-style `naive_run` is *supposed* to load wrong data,
+  and its tests assert that it does. That path is the subject. A `run()` that loads a mapping
+  no named approver accepted, a `validate()` that passes a fault its README says it catches, or
+  a row value reaching the model's prompt is a real bug and is in scope.
 - **`examples/edge-agent/`, `examples/hermes-dashboard/`, and `examples/memory-agent/`** — these
   are offline proof-of-concept examples. Reports about a claimed security guarantee or an
   approval/state boundary that the implementation fails to enforce are in scope; ordinary

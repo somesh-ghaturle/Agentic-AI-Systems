@@ -218,6 +218,8 @@ CLAIMS = [
      r"(?m)^(\d+) tests in \[`tests/test_second_path\.py`\]", "tests in test_second_path.py"),
     ("examples/trace-eval/README.md", "suite:test_trace_eval",
      r"(?m)^(\d+) tests in \[tests/test_trace_eval\.py\]", "tests in test_trace_eval.py"),
+    ("examples/self-healing-pipeline/README.md", "suite:test_self_healing_pipeline",
+     r"(?m)^(\d+) tests\. The group", "tests in test_self_healing_pipeline.py"),
     ("examples/context-compaction/README.md", "suite:test_context_compaction",
      r"\*\*(\d+) tests pin the policy now\*\*", "tests in test_context_compaction.py"),
     ("examples/langchain-agent/README.md", "suite:test_langchain_agent",

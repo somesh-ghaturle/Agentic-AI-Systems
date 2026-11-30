@@ -16,8 +16,8 @@ the tree by [`docs_counts.py`](../.github/scripts/docs_counts.py).
 - Write-boundary tests for all four trees — stdlib `unittest` reading `.tf` files as text
 - Handler logic tests for the three trees that have handlers
 - Deployment package builds for the three trees that have packages
-- The example suites under `tests/` — twenty-four of the twenty-four examples, via `unittest discover`. Suites whose tests need an example's package skip here, and `example-deps.yml` runs them against that example's pins
-- A syntax check over all twenty-four examples
+- The example suites under `tests/` — twenty-five of the twenty-five examples, via `unittest discover`. Suites whose tests need an example's package skip here, and `example-deps.yml` runs them against that example's pins
+- A syntax check over all twenty-five examples
 - A relative-link check over every markdown file, external URLs deliberately excluded
 - A check that the counts the documentation states match the counts the tree has, because a stale number in prose is invisible until someone acts on it
 - A check that each architecture chapter and its runnable counterpart point at each other
