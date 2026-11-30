@@ -35,6 +35,7 @@
 import json
 import sys
 import time
+import uuid
 
 # The name the daily-cost alert filters on. See point 3 above — this differs from the other
 # two trees on purpose, because it is what modules/observability/main.tf actually queries.
@@ -56,6 +57,10 @@ class Tracer:
         self.correlation_id = correlation_id or "unknown"
         self.default_step = step or "unknown"
         self._buffer = []
+        # One span per Tracer, numbered from 1. Order within a handler then survives two
+        # records landing in the same millisecond, and a gap in `n` shows a dropped record.
+        self.span = uuid.uuid4().hex[:12]
+        self._n = 0
 
     def emit(self, event_type, **fields):
         if event_type != TERMINAL_EVENT:
@@ -76,6 +81,8 @@ class Tracer:
             "ts_ms": int(time.time() * 1000),
         }
         record.update({k: v for k, v in fields.items() if v is not None})
+        self._n += 1
+        record["span"], record["n"] = self.span, self._n  # after update: a field cannot fake it
 
         self._buffer.append(record)
         return record

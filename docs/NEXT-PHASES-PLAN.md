@@ -1,8 +1,10 @@
 # Next phases plan
 
 The work list after the 2026-11-16 review. The "fix now" and "can be better" items and phase 2
-are finished and recorded here with what was done. Phase 3 is mostly done. Its two open items
-and one step of phase 2 each wait on something outside the repository; see [Order](#order).
+are finished and recorded here with what was done. Phase 3 is mostly done. **The next plan of
+action is the table of 15-day batches under [Order](#order)**. A scheduled task works through
+it and opens one draft PR per batch. Items that need a key or a cloud account are listed there
+too, unscheduled.
 [ENHANCEMENT-PLAN.md](ENHANCEMENT-PLAN.md) is the record of earlier work and
 [ROADMAP.md](../ROADMAP.md) is the direction.
 
@@ -339,8 +341,9 @@ grouped update error.
 The entry now lists only roots — every `envs/*` and the three bootstraps — which is where the
 lock files are. Routine releases only change lock files, because every constraint is
 `~> major.minor`. A new major still needs a human to move roots and modules together, and
-`tfconstraints.py` blocks a half-done one. **Not yet confirmed:** the cause is inferred from
-the error and the timing, and the next scheduled Dependabot run is what proves the fix.
+`tfconstraints.py` blocks a half-done one. **Confirmed (checked 2026-11-30):** the last run
+with module directories listed failed on 2026-11-17. The run after the change, the same day,
+succeeded, and provider updates have arrived since (#82).
 
 ## Phase 3 — go deeper on the theme
 
@@ -348,7 +351,7 @@ the error and the timing, and the next scheduled Dependabot run is what proves t
 | --- | --- | --- | --- |
 | P3.1 | One trace schema across the trees | Lets `trace-eval` grade real traces from any deployed tree | Done |
 | P3.2 | A larger evaluation set | Seven hand-written cases show a method, not a result | **Open.** Needs a model API key |
-| P3.3 | Two-person approval | Strengthens the human gate for the highest-risk writes | **Open.** Changes `modules/approval`; needs a human's sign-off first |
+| P3.3 | Two-person approval | Strengthens the human gate for the highest-risk writes | **Open.** Signed off 2026-11-30; scheduled as batches B1 and B2 under [Order](#order) |
 | P3.4 | Approval fatigue | A gate that is clicked through is not a gate | Done |
 | P3.5 | Compliance mapping | Makes the evidence model usable in a regulated review | Done |
 | P3.6 | Switch off account keys on the Azure approvals account | The audit trail should not have a key path nothing needs | Done |
@@ -383,9 +386,11 @@ counts as completed.
 Broken on purpose, each was caught: a renamed GCP terminal event, `ts_ms` removed from Azure,
 the AWS claim emit deleted, a run with no claim, a write tool mapped as a read, and a write in
 one run vouching for an unapproved write in another. Tool access fails closed: only
-named read tools are reads. Still open: the trees carry no sequence
-number, so ordering relies on each handler's clock, and `trace_is_intact` cannot see a dropped
-record. Not run against a real deployment (see P2.1).
+named read tools are reads. Since 2026-11-30 each Tracer numbers its own records (`span`,
+`n`). One handler's records keep their order through a same-millisecond tie, and a hole in
+the numbering is a `trace_is_intact` error. Four breaks of that logic were each caught.
+Still open: order between handlers relies on each host's clock, and losing a span's last
+record, or a whole handler, goes unseen. Not run against a real deployment (see P2.1).
 
 **P3.2 — Evaluation set.** Add an opt-in script that records traces from a real model and
 scores them, kept out of CI because it needs a key. Keep the "no benchmark numbers" stance:
@@ -428,6 +433,14 @@ periods, and organisational policy. Article 26(6)'s retention period is not quot
 its text could not be checked verbatim. "Supports", not "complies": whether Article 14
 applies at all depends on whether the system is high-risk, which is a question about its use.
 
+*Follow-up (2026-11-30).* The "no system-wide stop" gap is closed for writes. A record with the
+id `WRITES_HALTED` in the approvals store makes every executor refuse to claim, so no write
+tool runs. Deleting it resumes. This is the eighth row of the table, mapped to Art. 14(4)(e)
+and MANAGE 2.4. `TestTheStopButton` in each tree's handler suite covers it. Three breaks per
+tree were each caught: the check skipped, the halt record claimable as an approval, and the
+halt untraced. The id is not `__halt__`, because Firestore reserves ids of that shape.
+Halting reads, and trying the stop in a real account, are still open.
+
 **P3.6 — Approvals account keys.** `modules/approval` leaves key-based authentication on,
 with a comment saying the provider attribute was deprecated. `local_authentication_enabled`
 is the replacement and `modules/state` already uses it. Before setting it: confirm every
@@ -464,12 +477,29 @@ teaching a property the existing four do not.
 
 ## Order
 
-P3.1, P3.4, P3.5 and P3.6 are done. Each of the three items left is blocked on something
-outside the repository:
+P3.1, P3.4, P3.5 and P3.6 are done, along with the stop button and per-handler trace
+numbering. What is left runs as **scheduled batches, one every 15 days** (the 1st and 15th of
+each month). A cloud task takes the first batch below that is not marked Done, does it on a
+branch, and opens a **draft** PR. A human reviews and merges. The task never merges, never
+applies, and never edits `modules/approval`, the tool IAM, `modules/security` or
+`.github/workflows/`. Where a batch needs one of those changed, the PR carries the proposed
+diff under **NEEDS HUMAN APPROVAL** for a person to make.
 
-1. **P3.3**, once a human signs off on changing `modules/approval`. It is the write boundary,
-   so an agent does not start it unasked. When P3.3 declares risk tiers, P3.4's review floor
-   should scale with the tier.
-2. **P3.2**, once a model API key is available for an opt-in script kept out of CI.
-3. **P2.1**, deferred, whenever a sandbox cloud account is available. Nothing in phase 3 waits
-   on it.
+When a batch's PR merges, mark it Done in the table, with the PR number. If a batch is too big
+for one reviewable PR, the task does a first slice, says what is left, and the batch stays open.
+
+### Scheduled batches
+
+| Batch | Run | Work | Status |
+| --- | --- | --- | --- |
+| B1 | 2026-12-01 | **P3.3, part 1: two-person approval in the handlers.** Add a risk tier to each proposal, taken from the tool's declared tier and stored on the approval record by the validator. A high-tier record needs approvals from two *different* approvers before the claim succeeds, enforced by the same store primitive that makes the claim single-use: a DynamoDB condition expression, a Cosmos ETag, a Firestore transaction. A second approval from the same approver is refused. Tests in each tree's handler suite, including the breaks. Any Terraform the tier needs (an app setting or variable in `modules/approval`) goes under NEEDS HUMAN APPROVAL | Open |
+| B2 | 2026-12-15 | **P3.3, part 2, and the tier-aware fatigue floor.** Put the tier on `write.proposed` in the trace export. Scale `approval_had_time_to_be_read`'s floor by tier (item 6 of the 2026-11-30 review). Add the two-person row to COMPLIANCE.md (the Art. 14(5) pattern), and update the gaps list, THREAT-MODEL.md and the CHANGELOG | Open |
+| B3 | 2027-01-01 | **Maintenance sweep.** Re-measure checkov from outside the repo root, compare it with the `.checkov.yaml` header, and drop skips that match nothing. Check whether the pinned checkov still misreads `CKV_AZURE_140`; if a newer release reads `local_authentication_enabled`, propose the pin bump under NEEDS HUMAN APPROVAL, since the pin lives in a workflow. Sweep docs for claims recent PRs made stale, the way PR #90 did | Open |
+| B4 | 2027-01-15 and every run after | **Recurring sweep.** The B3 checks, plus any new `ponytail:` comment or "Still open" note in this file that can now be closed offline. If nothing qualifies, open no PR and say why | Recurring |
+
+### Not scheduled, because each needs something the task cannot have
+
+- **P3.2**, a model API key, for an opt-in script kept out of CI.
+- **P2.1**, a sandbox cloud account. Nothing in phase 3 waits on it.
+- **Azure items that need a subscription**: globally unique names and private endpoints
+  (Azure HOW-TO-DEPLOY, "Remaining work").

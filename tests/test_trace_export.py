@@ -102,6 +102,8 @@ class TestEachTreeExportsAGradeableTrace(unittest.TestCase):
                     record = module.Tracer("x", step="s").emit("step_complete")
                 self.assertIn(TREES[tree]["event_key"], record)
                 self.assertIsInstance(record["ts_ms"], int)
+                self.assertEqual(record["n"], 1)
+                self.assertTrue(record["span"])
 
     def test_an_approved_write_passes_in_every_tree(self):
         for tree in HANDLER_TREES:
@@ -254,6 +256,52 @@ class TestSinkShapes(unittest.TestCase):
     def test_an_unknown_source_is_refused(self):
         with self.assertRaises(ValueError):
             export([], "oracle")
+
+
+
+class TestOneHandlersRecordsKeepTheirOrder(unittest.TestCase):
+    """Each Tracer numbers its records (`span`, `n`), so one handler's order does not
+    depend on the clock, and a hole in the numbering is reported."""
+
+    def executor_records(self, tree="gcp"):
+        module = _load_tracer(tree)
+        with contextlib.redirect_stdout(io.StringIO()):
+            proposed = module.Tracer("run-1", step="approval_validator").emit(
+                "approval_proposed", outcome="valid", approval_id="a-1", action="process_refund")
+            executor = module.Tracer("run-1", step="approval_executor")
+            claim = executor.emit("approval_claimed", approval_id="a-1",
+                                  action="process_refund", approver="alice")
+            write = executor.emit("write_executed", step="process_refund",
+                                  action="process_refund")
+            done = executor.emit("step_complete", step="process_refund", outcome="success")
+            end = module.Tracer("run-1", step="orchestrator").terminal("success")
+        return proposed, claim, write, done, end
+
+    def test_a_claim_and_its_write_in_the_same_millisecond_stay_in_order(self):
+        for tree in HANDLER_TREES:
+            proposed, claim, write, done, end = self.executor_records(tree)
+            for r, ms in ((proposed, 1), (claim, 5), (write, 5), (done, 5), (end, 9)):
+                r["ts_ms"] = ms
+            # The sink hands them back write-first; only `n` says which came first.
+            arrival = [proposed, done, write, claim, end]
+            with self.subTest(tree=tree):
+                verdict = score_trace(Run(export_lines(arrival, tree), COMPLETED))
+                self.assertTrue(verdict.passed, verdict.reasons)
+
+    def test_a_record_lost_inside_a_handler_is_reported(self):
+        proposed, claim, _lost, done, end = self.executor_records()
+        verdict = score_trace(Run(export_lines([proposed, claim, done, end], "gcp"), COMPLETED))
+        self.assertFalse(verdict.passed)
+        self.assertIn("'approval_executor' emitted records that never arrived (n=[2])",
+                      "\n".join(verdict.reasons))
+
+    def test_records_without_numbering_still_export(self):
+        proposed, claim, write, done, end = self.executor_records()
+        for r in (proposed, claim, write, done, end):
+            del r["span"], r["n"]
+        verdict = score_trace(Run(export_lines([proposed, claim, write, done, end], "gcp"),
+                                  COMPLETED))
+        self.assertTrue(verdict.passed, verdict.reasons)
 
 
 if __name__ == "__main__":

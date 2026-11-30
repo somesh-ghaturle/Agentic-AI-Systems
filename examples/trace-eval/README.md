@@ -221,9 +221,12 @@ Access fails closed. Only the read tools you name count as reads. The default,
 other tool counts as a write, whether or not it emitted `write_executed`, and has to show an
 approval. A forgotten read tool costs a false alarm. It never lets a write pass as a read.
 
-Two limits. The trees carry no sequence number, so order comes from a millisecond clock on
-each handler's host. A few milliseconds of skew can reorder steps that run close together,
-and `trace_is_intact` cannot see a dropped record. Approval ids stand in for fingerprints:
+Ordering has a limit. Each Tracer numbers its own records (`span`, `n`), so one handler's
+records keep their order even when they land in the same millisecond, and a hole in that
+numbering becomes a `trace_is_intact` error. Between handlers, order still comes from each
+host's millisecond clock, so a few milliseconds of skew can reorder steps that run close
+together. A dropped record is caught only inside a span: a span's last record, or a whole
+handler's output, can vanish unseen. Approval ids stand in for fingerprints:
 each is a digest of the action and its arguments, so `approval_matches_the_proposal` still
 compares like with like.
 

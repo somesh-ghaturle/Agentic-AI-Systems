@@ -81,7 +81,27 @@ def run(payload):
     return result, 200
 
 
+# The stop button (EU AI Act Art. 14(4)(e)). While a document with this id exists in the
+# approvals container, no approval is claimed and no write tool runs, in any execution.
+# Pending approvals stay pending, so deleting the document resumes them; nothing is lost or
+# replayed. An operator creates it in Data Explorer. A stray one costs an outage, never a
+# write: it can only refuse. Approval ids are hex digests, so none can collide with it.
+# (Not `__halt__`: Firestore reserves ids of that shape, and all three trees match.)
+HALT_ID = "WRITES_HALTED"
+
+
+def _halted(approval_id):
+    if approval_id == HALT_ID:
+        return True  # the halt document is not an approval, whatever it contains
+    # A failed read raises, and the write does not run: unsure counts as halted.
+    return bool(cosmos_io.get(HALT_ID))
+
+
 def _approve(approval_id, callback_url, approver, tracer):
+    if _halted(approval_id):
+        tracer.emit("writes_halted", outcome="halted", approval_id=approval_id)
+        return {"ok": False, "status": "halted", "approval_id": approval_id}
+
     # The claim is the concurrency control and the replay guard in one operation. Only a
     # record still `pending` (or one whose claim has gone stale) can be claimed, so a
     # double-clicked approve button, a redelivered Service Bus message, and a retried

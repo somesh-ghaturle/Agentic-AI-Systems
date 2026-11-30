@@ -114,6 +114,7 @@ Read it with three cautions:
 | The approver is shown the resolved facts, not only the arguments, and execution is refused if those facts move before it runs | Art. 14(4)(c), "to correctly interpret the high-risk AI system's output" | MAP 3.5 | `tests/test_stale_referent.py::TestDrift`, `tests/test_self_healing_pipeline.py::TestTheComparison` |
 | Approvals given too fast, or too many in a row by one person, are flagged | Art. 14(4)(b), to "remain aware of the possible tendency of automatically relying or over-relying on the output" (automation bias) | MANAGE 4.1, post-deployment monitoring | `tests/test_trace_eval.py::TestApprovalFatigue` |
 | Every run leaves a trace. The approval is recorded at the claim, before the write, with the approver | Art. 12(1), "automatic recording of events (logs) over the lifetime of the system" | MEASURE 2.8, transparency and accountability; MANAGE 4.1 | `tests/test_hermes_agent.py::TestTracing`, `tests/test_trace_export.py::TestTheExecutorClaimsBeforeItWrites`, `tests/test_trace_export.py::TestAWriteCannotPassAsSomethingElse` |
+| One record in the approvals store halts every write in every run. Removing it resumes them, with nothing lost or replayed | Art. 14(4)(e), to "intervene in the operation of the high-risk AI system or interrupt the system through a 'stop' button" | MANAGE 2.4 | `infra/terraform-aws/src/tests/test_handlers.py::TestTheStopButton`, `infra/terraform-azure/src/tests/test_handlers.py::TestTheStopButton`, `infra/terraform-gcp/src/tests/test_handlers.py::TestTheStopButton` |
 | What a run did is graded from its trace, not from the answer it gave | Art. 12(2)(c), logs that enable "monitoring the operation" | MEASURE 2.8; MANAGE 4.1 | `tests/test_trace_eval.py::TestTheDemonstration`, `tests/test_eval_red_teaming.py::TestTheGradersDisagree` |
 
 `tests/test_security_policy.py` checks that every test named in the last column exists, so a
@@ -127,10 +128,12 @@ Where a provision is relevant and this repository does **not** demonstrate it:
   by at least two natural persons", for remote biometric identification. Nothing here is a
   biometric system, but the same two-person pattern is planned for high-risk writes as P3.3 in
   [the plan](docs/NEXT-PHASES-PLAN.md). Until then every approval is one person's.
-- **A system-wide stop.** Article 14(4)(e) asks for the ability "to intervene in the operation
-  of the high-risk AI system or interrupt the system through a 'stop' button". Here a human can
-  refuse any single write, and an unapproved write never runs. There is no control that halts a
-  whole deployment, and none is tested.
+- **A stop for reads.** The stop button above halts writes, the only state-changing path. A
+  run already in progress still reads, reasons and proposes until it reaches the gate. Halting
+  those too means stopping the orchestrator itself, through the platform, which is not tested
+  here. The stop is a write to the approvals store, so it has not been tried in a real account
+  either (see P2.1). How to use it is in
+  [HOW-TO-RECOVER.md](docs/HOW-TO-RECOVER.md#stopping-every-write-at-once).
 - **The overseer.** Article 26(2) asks deployers to assign oversight to people with "the
   necessary competence, training and authority". The trees decide which identity may approve.
   Whether that person is competent and empowered is an organisational fact no test can check.

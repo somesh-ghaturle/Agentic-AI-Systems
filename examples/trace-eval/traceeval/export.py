@@ -66,12 +66,15 @@ def export(
     tree = TREES[source]
 
     flat = [r for r in (_unwrap(rec, source) for rec in records) if r is not None]
-    # ponytail: tree records carry no sequence number, so order is the emitter's `ts_ms`
-    # clock, then arrival. Handlers run on different hosts, so a few ms of clock skew can
-    # reorder steps that close together, and `trace_is_intact` cannot see a dropped record.
-    # A per-trace counter carried through the orchestrator is the upgrade, when a
-    # deployment needs that evidence.
+    # Order is the emitter's `ts_ms` clock, then arrival, except that records from one
+    # Tracer (`span`) always keep their own `n` order. That fixes the common tie: a claim and
+    # the write it authorizes, emitted by one executor in the same millisecond.
+    # ponytail: across handlers it is still the clock, so skew between hosts can reorder
+    # steps that run close together, and a dropped record is seen only as a gap inside a
+    # span: a span's last record, or a whole handler's, can vanish unseen. A per-run counter
+    # carried through the orchestrator is the upgrade, when a deployment needs that evidence.
     order = sorted(range(len(flat)), key=lambda i: (_when(flat[i]), i))
+    order = _within_spans(flat, order)
 
     # (trace_id, tool) for each write_executed not yet followed by that tool's step_complete.
     # Per trace: a write announced in one run must not vouch for a write in another.
@@ -85,7 +88,41 @@ def export(
             seq[trace_id] = seq.get(trace_id, 0) + 1
             event["seq"] = seq[trace_id]
             out.append(event)
+    # Reported as events, so `trace_is_intact` turns them into findings like any other gap.
+    for trace_id, span, step, missing in _gaps(flat):
+        seq[trace_id] = seq.get(trace_id, 0) + 1
+        out.append({"trace_id": trace_id, "seq": seq[trace_id], "event": "trace.records_missing",
+                    "span": span, "step": step, "missing": missing})
     return out
+
+
+def _within_spans(flat: list, order: list) -> list:
+    """Keep the clock's order overall, but put each span's records back in `n` order, in
+    the positions that span already occupies."""
+    positions: dict = {}
+    for pos, i in enumerate(order):
+        if flat[i].get("span") and isinstance(flat[i].get("n"), int):
+            positions.setdefault(flat[i]["span"], []).append(pos)
+    order = list(order)
+    for slots in positions.values():
+        members = sorted((order[p] for p in slots), key=lambda i: flat[i]["n"])
+        for p, i in zip(slots, members):
+            order[p] = i
+    return order
+
+
+def _gaps(flat: list) -> list:
+    """(trace_id, span, step, missing n values) for every span numbered with a hole in it."""
+    seen: dict = {}
+    for r in flat:
+        if r.get("span") and isinstance(r.get("n"), int):
+            key = (str(r.get("correlation_id") or "unknown"), r["span"])
+            seen.setdefault(key, [set(), r.get("step")])[0].add(r["n"])
+    return [
+        (trace_id, span, step, sorted(set(range(1, max(ns) + 1)) - ns))
+        for (trace_id, span), (ns, step) in seen.items()
+        if len(ns) < max(ns)
+    ]
 
 
 def export_lines(records: Iterable[Any], source: str, **options) -> list[str]:

@@ -52,6 +52,41 @@ Once an environment is on its remote backend, every write keeps the previous ver
 - **Lost entirely.** No remote copy exists today (see above). Rebuild with
   `terraform import <resource.address> <cloud-id>` per resource.
 
+## Stopping every write at once
+
+For an incident where no write tool should run until someone has looked: a compromised
+model, a bad deploy, or an approver account you no longer trust. Put one record with the id
+`WRITES_HALTED` in the approvals store. While it exists, every executor refuses to claim any
+approval, traces `writes_halted`, and returns `status: halted`. No write tool runs. Rejections
+still work. Pending approvals stay pending, and the run that proposed one waits as it would
+for a slow approver. Delete the record and the next approve click goes through. Nothing has to
+be re-proposed, and nothing replays.
+
+- **AWS** (DynamoDB, the table in the executor's `APPROVALS_TABLE`):
+
+  ```bash
+  aws dynamodb put-item --table-name <approvals-table> --item \
+    '{"approval_id":{"S":"WRITES_HALTED"},"created_at":{"S":"WRITES_HALTED"},"reason":{"S":"incident 42"}}'
+  # resume
+  aws dynamodb delete-item --table-name <approvals-table> --key \
+    '{"approval_id":{"S":"WRITES_HALTED"},"created_at":{"S":"WRITES_HALTED"}}'
+  ```
+
+- **Azure** (Cosmos, the container in `APPROVALS_CONTAINER`): account keys are off, so use
+  Data Explorer signed in with an identity that holds a Cosmos data-plane role. Create the item
+  `{"id": "WRITES_HALTED", "approval_id": "WRITES_HALTED", "reason": "incident 42"}`. The
+  container's partition key is `/approval_id`, hence the second field. Delete it to resume.
+- **GCP** (Firestore, the collection in `APPROVALS_COLLECTION`, default `approvals`): in the
+  console, add a document with the id `WRITES_HALTED` and any field, such as `reason`. Delete it
+  to resume.
+
+Who may create that record is a question for your IAM, not for this repository. Nothing here
+grants it. An admin who can write the approvals store can already do worse. A stray record
+causes an outage, never a write, because it can only refuse. If the store cannot be read, the
+executor raises before claiming, so being unsure counts as halted. The `TestTheStopButton`
+class in each tree's `src/tests/test_handlers.py` checks all of this offline. Nobody has tried
+it in a real account (see P2.1).
+
 ## AWS
 
 **Execution state** (`aws_dynamodb_table.execution_state`, `modules/state`). Point-in-time

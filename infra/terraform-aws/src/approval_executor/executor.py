@@ -70,7 +70,28 @@ def handler(event, context=None):
     return result
 
 
+# The stop button (EU AI Act Art. 14(4)(e)). While an item with this key exists in the
+# approvals table, no approval is claimed and no write tool runs, in any execution. Pending
+# approvals stay pending, so deleting the item resumes them; nothing is lost or replayed. An
+# operator creates the item in the console. A stray one costs an outage, never a write:
+# it can only refuse. Approval ids are hex digests, so none can collide with this key.
+# (Not `__halt__`: Firestore reserves ids of that shape, and all three trees match.)
+HALT_ID = "WRITES_HALTED"
+
+
+def _halted(approval_id):
+    if approval_id == HALT_ID:
+        return True  # the halt record is not an approval, whatever it contains
+    # A failed read raises, and the write does not run: unsure counts as halted.
+    return bool(_table().get_item(Key={"approval_id": HALT_ID, "created_at": HALT_ID})
+                .get("Item"))
+
+
 def _approve(key, task_token, approver, tracer):
+    if _halted(key["approval_id"]):
+        tracer.emit("writes_halted", outcome="halted", approval_id=key["approval_id"])
+        return {"ok": False, "status": "halted", "approval_id": key["approval_id"]}
+
     # The claim is the concurrency control and the replay guard in one call. Only a record
     # still `pending` can be claimed, so a double-clicked approve button, a redelivered
     # SNS message, and a retried Lambda all collapse into one execution.
