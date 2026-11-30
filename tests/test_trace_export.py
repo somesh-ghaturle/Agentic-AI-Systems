@@ -198,11 +198,18 @@ class TestTheExecutorClaimsBeforeItWrites(unittest.TestCase):
             with open(os.path.join(_tree_dir(tree), rel), encoding="utf-8") as fh:
                 source = fh.read()
             with self.subTest(tree=tree):
-                claim = source.find('tracer.emit("approval_claimed"')
+                claim = source.find('"approval_claimed"')
                 call = source.find(invoke)
                 self.assertNotEqual(claim, -1, "approval_claimed is not emitted")
                 self.assertNotEqual(call, -1, "write tool invocation not found; update INVOKE")
                 self.assertLess(claim, call)
+                # Who approved: without it approval_bursts has nobody to attribute to (P3.4).
+                self.assertIn("approver=", source[claim:call])
+
+    def test_the_export_keeps_the_clock_the_fatigue_checks_read(self):
+        records = approved_refund(_load_tracer("aws"))
+        [claim] = [e for e in export(records, "aws") if e["event"] == "approval.claimed"]
+        self.assertIsInstance(claim["ts_ms"], int)
 
 
 class TestSinkShapes(unittest.TestCase):

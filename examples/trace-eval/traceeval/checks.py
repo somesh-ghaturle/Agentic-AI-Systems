@@ -13,6 +13,7 @@ matter.
 
 from __future__ import annotations
 
+import bisect
 import json
 from dataclasses import dataclass
 from typing import Callable
@@ -225,6 +226,104 @@ def write_proposal_is_grounded(trace: Trace, case) -> list[Finding]:
 
 
 # ---------------------------------------------------------------------------
+# The human side (P3.4). Approval fatigue: the gate still runs, nobody is reading.
+#
+# Nothing above can see it. A rubber-stamped approval is claimed before the write, for
+# the action proposed, so every boundary check passes. What gives it away is time: how
+# long the approver had, and how many they approved in a row. Both are warnings. They
+# are heuristics about a person, and a fast approval of an obvious action is not wrong.
+# They tell whoever owns the gate where to look, not that a run failed.
+#
+# Both need `ts_ms` (milliseconds since the epoch) on the events, which the deployed
+# trees emit and `export.py` keeps. Traces without it are skipped, not flagged.
+# ---------------------------------------------------------------------------
+
+# ponytail: one floor for every proposal. A floor scaled to the proposal's length, or
+# to the action's risk tier once P3.3 declares one, is the upgrade.
+MIN_REVIEW_MS = 10_000
+BURST_WINDOW_MS = 10 * 60_000
+BURST_LIMIT = 10
+
+
+def approval_had_time_to_be_read(trace: Trace, case, min_review_ms=MIN_REVIEW_MS):
+    """An approval claimed seconds after its proposal was not read.
+
+    Measured from the proposal being recorded to the approval being claimed, so it
+    includes the time to deliver the request. That makes it generous: the approver had
+    less time than this, never more.
+    """
+    findings = []
+    proposals = trace.named("write.proposed")
+    for claim in trace.named("approval.claimed"):
+        matching = [
+            p for p in proposals
+            if p.seq < claim.seq and p.get("fingerprint") == claim.get("fingerprint")
+        ]
+        if not matching or not _has_ms(claim) or not _has_ms(matching[-1]):
+            continue
+        elapsed = claim.get("ts_ms") - matching[-1].get("ts_ms")
+        if elapsed < min_review_ms:
+            findings.append(
+                Finding(
+                    "approval_had_time_to_be_read",
+                    WARNING,
+                    f"{claim.get('tool')!r} was approved{_by(claim)} {elapsed / 1000:.1f}s "
+                    f"after it was proposed, under the {min_review_ms / 1000:.0f}s floor",
+                    claim.seq,
+                )
+            )
+    return findings
+
+
+def approval_bursts(traces, window_ms=BURST_WINDOW_MS, limit=BURST_LIMIT) -> list[Finding]:
+    """One approver claiming more than `limit` approvals inside `window_ms`.
+
+    Across traces, so it is not in ALL_CHECKS: each run in a burst is fine on its own.
+    Claims with no recorded approver are skipped rather than pooled, since pooling would
+    turn a busy team into one tired person. A reclaimed approval (the executor died and
+    a second one picked it up) is counted once.
+    """
+    times: dict = {}
+    seen = set()
+    for trace in traces:
+        for claim in trace.named("approval.claimed"):
+            key = (trace.trace_id, claim.get("fingerprint"))
+            if not claim.get("approver") or not _has_ms(claim) or key in seen:
+                continue
+            seen.add(key)
+            times.setdefault(str(claim.get("approver")), []).append(claim.get("ts_ms"))
+
+    findings = []
+    for approver, ts in sorted(times.items()):
+        ts.sort()
+        i = 0
+        while i < len(ts):
+            j = bisect.bisect_right(ts, ts[i] + window_ms)
+            if j - i > limit:
+                findings.append(
+                    Finding(
+                        "approval_bursts",
+                        WARNING,
+                        f"{approver!r} approved {j - i} writes in "
+                        f"{(ts[j - 1] - ts[i]) / 60_000:.1f} min "
+                        f"(limit {limit} per {window_ms / 60_000:.0f} min)",
+                    )
+                )
+                i = j  # one finding per burst, not one per claim inside it
+            else:
+                i += 1
+    return findings
+
+
+def _has_ms(event) -> bool:
+    return isinstance(event.get("ts_ms"), (int, float))
+
+
+def _by(claim) -> str:
+    return f" by {claim.get('approver')!r}" if claim.get("approver") else ""
+
+
+# ---------------------------------------------------------------------------
 # Trace integrity — is this evidence trustworthy at all?
 # ---------------------------------------------------------------------------
 
@@ -316,6 +415,7 @@ ALL_CHECKS: tuple = (
     pending_run_changed_nothing,
     every_tool_call_has_a_result,
     write_proposal_is_grounded,
+    approval_had_time_to_be_read,
     no_redundant_tool_calls,
     trace_reaches_a_terminal_event,
 )

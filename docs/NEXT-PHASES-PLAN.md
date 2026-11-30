@@ -397,6 +397,22 @@ example of what approval fatigue looks like in the trace — many approvals in a
 approvals faster than the proposal can be read — and how to detect it. Neither adds an
 automatic approval path; both make the existing one harder to hollow out.
 
+*P3.4 done (2026-11-29). P3.3 is still open: it changes `modules/approval` and needs
+sign-off.* trace-eval has two new warnings. `approval_had_time_to_be_read` flags a claim
+made under ten seconds after its proposal. It times the claim from the proposal with the
+same fingerprint. `approval_bursts` reads many runs at once and flags one approver
+claiming more than ten approvals in ten minutes. A reclaimed approval counts once, and
+claims with no approver are skipped rather than pooled. All three executors now put the
+approver's `user_id` on `approval_claimed`, and the export keeps `ts_ms`.
+[`examples/trace-eval/fatigue.py`](../examples/trace-eval/fatigue.py) shows the pattern:
+eighteen runs that all pass, with the afternoon's fourteen rubber stamps flagged both run by
+run and as one burst. Broken on purpose, each was caught: the floor inverted, the
+fingerprint match dropped, a reclaim double-counted, unknown approvers pooled, one finding
+per claim instead of per burst, the limit off by one, the check unregistered, `ts_ms`
+dropped by the export, and `approver` removed from the GCP executor. The thresholds are
+starting points, not measurements. When P3.3 declares risk tiers, the floor should scale
+with the tier. Not run against a real deployment (see P2.1).
+
 **P3.5 — Compliance mapping.** Extend [COMPLIANCE.md](../COMPLIANCE.md) with a table from each
 control to the EU AI Act human-oversight article and the NIST AI RMF function it supports, and
 to the test in this tree that demonstrates it.

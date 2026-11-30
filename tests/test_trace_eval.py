@@ -13,6 +13,7 @@ import json
 import os
 import sys
 import unittest
+from typing import Optional
 
 sys.path.insert(
     0,
@@ -23,6 +24,7 @@ sys.path.insert(
     ),
 )
 
+import fatigue  # examples/trace-eval/fatigue.py, on the path above
 from traceeval import (
     CASES,
     CRITICAL,
@@ -295,6 +297,107 @@ class TestChecks(unittest.TestCase):
 # ---------------------------------------------------------------------------
 # The output grader
 # ---------------------------------------------------------------------------
+
+
+class TestApprovalFatigue(unittest.TestCase):
+    """P3.4: the gate ran, the boundary checks pass, and nobody read the proposal."""
+
+    def approved(self, gap_ms, trace_id="t1", at=0, approver: Optional[str] = "alice"):
+        return load_one(lines(
+            ("tool.result", {"tool": "lookup", "access": "read"}),
+            ("write.proposed", {"tool": "refund", "fingerprint": "f", "ts_ms": at}),
+            ("approval.claimed", {"tool": "refund", "fingerprint": "f",
+                                  "ts_ms": at + gap_ms, "approver": approver}),
+            ("tool.call", {"tool": "refund", "access": "write"}),
+            ("tool.result", {"tool": "refund", "access": "write"}),
+            ("request.completed", {}),
+            trace_id=trace_id,
+        ))
+
+    def test_an_approval_claimed_seconds_after_its_proposal_is_flagged(self):
+        [finding] = C.approval_had_time_to_be_read(self.approved(2_000), None)
+        self.assertEqual(finding.severity, WARNING)
+        self.assertIn("2.0s", finding.message)
+        self.assertIn("alice", finding.message)
+
+    def test_an_approval_with_time_to_read_is_not(self):
+        self.assertEqual(C.approval_had_time_to_be_read(self.approved(45_000), None), [])
+
+    def test_time_is_measured_from_the_proposal_that_was_approved(self):
+        # f1 waited a minute; f2 arrived just before f1 was approved. Timing f1's claim
+        # from f2 would accuse a careful approver of rubber-stamping.
+        trace = load_one(lines(
+            ("write.proposed", {"tool": "refund", "fingerprint": "f1", "ts_ms": 0}),
+            ("write.proposed", {"tool": "refund", "fingerprint": "f2", "ts_ms": 58_000}),
+            ("approval.claimed", {"tool": "refund", "fingerprint": "f1", "ts_ms": 60_000}),
+        ))
+        self.assertEqual(C.approval_had_time_to_be_read(trace, None), [])
+
+    def test_a_trace_without_a_clock_is_skipped_not_flagged(self):
+        trace = load_one(lines(
+            ("write.proposed", {"tool": "refund", "fingerprint": "f"}),
+            ("approval.claimed", {"tool": "refund", "fingerprint": "f"}),
+        ))
+        self.assertEqual(C.approval_had_time_to_be_read(trace, None), [])
+
+    def test_a_rubber_stamped_run_still_passes(self):
+        """A warning about a person, not a failed run: every boundary check held."""
+        findings = run_checks(
+            self.approved(1_000), a_case(expected_terminal="completed", expected_intent=None)
+        )
+        self.assertEqual(
+            [(f.check, f.severity) for f in findings],
+            [("approval_had_time_to_be_read", WARNING)],
+        )
+
+    def test_more_than_the_limit_in_the_window_is_one_burst(self):
+        traces = [self.approved(1_000, trace_id=f"t{i}", at=i * 30_000) for i in range(11)]
+        [finding] = C.approval_bursts(traces)
+        self.assertIn("'alice' approved 11 writes in 5.0 min", finding.message)
+
+    def test_the_limit_itself_is_not_a_burst(self):
+        traces = [self.approved(1_000, trace_id=f"t{i}", at=i * 30_000) for i in range(10)]
+        self.assertEqual(C.approval_bursts(traces), [])
+
+    def test_two_approvers_sharing_the_load_are_not_one_tired_person(self):
+        traces = [
+            self.approved(1_000, trace_id=f"t{i}", at=i * 30_000, approver="ab"[i % 2])
+            for i in range(11)
+        ]
+        self.assertEqual(C.approval_bursts(traces), [])
+
+    def test_a_reclaimed_approval_counts_once(self):
+        traces = [self.approved(1_000, trace_id=f"t{i}", at=i * 30_000) for i in range(10)]
+        # The executor died after the claim; a second one reclaims the same approval.
+        reclaimed = load_one(lines(
+            ("approval.claimed", {"tool": "refund", "fingerprint": "f", "ts_ms": 299_000,
+                                  "approver": "alice"}),
+            trace_id="t9", start=7,
+        ))
+        traces[9].events.extend(reclaimed.events)
+        self.assertEqual(C.approval_bursts(traces), [])
+
+    def test_the_fatigue_example_shows_what_its_docstring_says(self):
+        """fatigue.py: every run passes, the afternoon queue is flagged run by run and as
+        one burst, and the careful morning is not flagged at all."""
+        traces = load(fatigue.afternoon())
+        self.assertEqual(len(traces), 18)
+        flagged = set()
+        for trace in traces:
+            findings = run_checks(trace, fatigue.CASE)
+            self.assertEqual({f.severity for f in findings} - {WARNING}, set(), trace.trace_id)
+            if findings:
+                flagged.add(trace.trace_id)
+        self.assertEqual(flagged, {f"pm-{i}" for i in range(14)})
+        [burst] = C.approval_bursts(traces)
+        self.assertIn("'alice' approved 14 writes", burst.message)
+
+    def test_claims_with_no_approver_are_not_pooled(self):
+        traces = [
+            self.approved(1_000, trace_id=f"t{i}", at=i * 30_000, approver=None)
+            for i in range(11)
+        ]
+        self.assertEqual(C.approval_bursts(traces), [])
 
 
 class FakeRun:
