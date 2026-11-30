@@ -32,7 +32,7 @@ tier sets the bar.
 
 ### Dependencies
 
-Nine of the sixteen examples that ship a `requirements.txt` have an empty one, carrying only
+Ten of the seventeen examples that ship a `requirements.txt` have an empty one, carrying only
 a comment explaining why. Match that. The question is not "would a framework be convenient here" but "is the
 framework the thing being demonstrated":
 

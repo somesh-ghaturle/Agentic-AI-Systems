@@ -102,17 +102,17 @@ class TestAgainstACopyOfTheTree(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
     def test_a_stale_table_number_fails(self):
-        with self.edited("ROADMAP.md", "| Examples | 24,", "| Examples | 23,"):
+        with self.edited("ROADMAP.md", "| Examples | 25,", "| Examples | 24,"):
             code, out = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn("claims 23 examples, tree has 24", out)
+        self.assertIn("claims 24 examples, tree has 25", out)
 
     def test_a_stale_number_written_as_words_fails(self):
-        with self.edited("docs/CI.md", "syntax check over all twenty-four examples",
-                         "syntax check over all twenty-three examples"):
+        with self.edited("docs/CI.md", "syntax check over all twenty-five examples",
+                         "syntax check over all twenty-four examples"):
             code, out = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn("claims twenty-three examples, tree has 24", out)
+        self.assertIn("claims twenty-four examples, tree has 25", out)
 
     def test_a_reworded_sentence_fails_rather_than_skipping(self):
         with self.edited("ROADMAP.md", "| Tests |", "| Test cases |"):
@@ -128,7 +128,7 @@ class TestAgainstACopyOfTheTree(unittest.TestCase):
         finally:
             extra.rmdir()
         self.assertEqual(code, 1)
-        self.assertIn("tree has 25", out)
+        self.assertIn("tree has 26", out)
 
     def test_a_per_tree_module_count_fails(self):
         """Task 83's claim: the overview table, not only the expected-output block."""
