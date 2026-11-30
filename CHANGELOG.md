@@ -26,6 +26,12 @@ of the trees.
 - **Every tree's trace records carry `ts_ms`**, and each executor emits `approval_claimed`,
   with the approver's `user_id`, before it invokes the write tool. Both are additive, and no
   alert reads either. trace-eval needs both to grade a tree's traces.
+- **Every trace record also carries `span` and `n`**: one id per Tracer, and a count from 1.
+  The export keeps one handler's records in order through a same-millisecond tie, and reports
+  a hole in the numbering as a `trace_is_intact` error. Additive; no alert reads them.
+- **A stop button.** While a record with the id `WRITES_HALTED` exists in the approvals store,
+  every executor refuses to claim and no write tool runs. Delete it to resume. See
+  [HOW-TO-RECOVER.md](docs/HOW-TO-RECOVER.md#stopping-every-write-at-once).
 
 ### Added in phase 3
 

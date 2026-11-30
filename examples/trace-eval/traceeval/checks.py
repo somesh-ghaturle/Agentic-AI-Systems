@@ -338,6 +338,15 @@ def trace_is_intact(trace: Trace, case) -> list[Finding]:
     findings = [
         Finding("trace_is_intact", ERROR, problem) for problem in trace.parse_errors
     ]
+    # Set by export.py when a handler's own numbering has a hole: a record it emitted never
+    # arrived. The renumbered `seq` below cannot show that, so the export says so instead.
+    for gap in trace.named("trace.records_missing"):
+        findings.append(Finding(
+            "trace_is_intact", ERROR,
+            f"{gap.get('step')!r} emitted {gap.get('missing_count')} record(s) that never "
+            f"arrived (n={gap.get('missing')})",
+            gap.seq,
+        ))
     if not trace.events:
         findings.append(Finding("trace_is_intact", ERROR, "trace contains no events"))
         return findings

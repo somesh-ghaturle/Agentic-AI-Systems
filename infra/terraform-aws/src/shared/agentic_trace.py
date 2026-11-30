@@ -68,6 +68,10 @@ class Tracer:
         self.log_group = log_group or os.environ.get("TRACE_LOG_GROUP")
         self.default_step = step or os.environ.get("AWS_LAMBDA_FUNCTION_NAME", "local")
         self._buffer = []
+        # One span per Tracer, numbered from 1. Order within a handler then survives two
+        # records landing in the same millisecond, and a gap in `n` shows a dropped record.
+        self.span = uuid.uuid4().hex[:12]
+        self._n = 0
 
     def emit(self, event_type, **fields):
         if event_type != TERMINAL_EVENT:
@@ -87,6 +91,8 @@ class Tracer:
             "ts_ms": int(time.time() * 1000),
         }
         record.update({k: v for k, v in fields.items() if v is not None})
+        self._n += 1
+        record["span"], record["n"] = self.span, self._n  # after update: a field cannot fake it
 
         self._buffer.append((int(time.time() * 1000), record))
 

@@ -26,6 +26,7 @@ import json
 import os
 import sys
 import time
+import uuid
 
 TERMINAL_EVENT = "execution_completed"
 
@@ -67,6 +68,10 @@ class Tracer:
         self.log_name = log_name or os.environ.get("TRACE_LOG_NAME")
         self.default_step = step or os.environ.get("K_SERVICE", "local")
         self._buffer = []
+        # One span per Tracer, numbered from 1. Order within a handler then survives two
+        # records landing in the same millisecond, and a gap in `n` shows a dropped record.
+        self.span = uuid.uuid4().hex[:12]
+        self._n = 0
 
     def emit(self, event, **fields):
         if event != TERMINAL_EVENT:
@@ -93,6 +98,8 @@ class Tracer:
             record["terminal"] = True
 
         record.update({k: v for k, v in fields.items() if v is not None})
+        self._n += 1
+        record["span"], record["n"] = self.span, self._n  # after update: a field cannot fake it
 
         self._buffer.append(record)
 

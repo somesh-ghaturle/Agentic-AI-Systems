@@ -820,7 +820,8 @@ class TestTheExecutorRunsOnlyWhatWasApproved(unittest.TestCase):
             invoked.append(kwargs)
             return {"Payload": io.BytesIO(b'{"ok": true}')}
 
-        with mock.patch.object(executor, "_claim", return_value=(record, "pending")), \
+        with mock.patch.object(executor, "_halted", return_value=False), \
+                mock.patch.object(executor, "_claim", return_value=(record, "pending")), \
                 mock.patch.object(executor, "_record_outcome"), \
                 mock.patch.object(executor, "_send_task_failure"), \
                 mock.patch.object(executor, "_send_task_success"), \
@@ -873,6 +874,61 @@ class TestOwnershipIsCompared(unittest.TestCase):
 
     def test_the_owner_passes(self):
         self.assertTrue(self.check("u-1")["passed"])
+
+class FakeTable:
+    """Just enough of a DynamoDB Table for the halt lookup."""
+
+    def __init__(self, item):
+        self.item = item
+
+    def get_item(self, Key):
+        return {"Item": self.item} if self.item and Key["approval_id"] == "WRITES_HALTED" else {}
+
+
+class TestTheStopButton(unittest.TestCase):
+    """EU AI Act Art. 14(4)(e): one record halts every write, and removing it resumes them."""
+
+    def approve(self, item, approval_id="a1"):
+        tracer = agentic_trace.Tracer("c")
+        with mock.patch.object(executor, "_table", return_value=FakeTable(item)), \
+                mock.patch.object(executor, "_claim", return_value=(None, None)) as claim:
+            result = executor._approve({"approval_id": approval_id}, "token", {"id": "human"},
+                                       tracer)
+        return result, claim, tracer
+
+    def test_a_halt_record_stops_the_claim_and_the_write(self):
+        result, claim, _ = self.approve({"reason": "incident 42"})
+        self.assertEqual(result["status"], "halted")
+        claim.assert_not_called()
+
+    def test_the_halt_is_traced(self):
+        _, _, tracer = self.approve({"reason": "incident 42"})
+        events = [r.get("event_type") or r.get("event") for r in _records(tracer)]
+        self.assertIn("writes_halted", events)
+
+    def test_without_a_halt_record_the_claim_goes_ahead(self):
+        _, claim, _ = self.approve(None)
+        claim.assert_called_once()
+
+    def test_the_halt_record_can_never_be_claimed_as_an_approval(self):
+        result, claim, _ = self.approve(None, approval_id="WRITES_HALTED")
+        self.assertEqual(result["status"], "halted")
+        claim.assert_not_called()
+
+    def test_an_unreadable_store_runs_nothing(self):
+        with mock.patch.object(executor, "_table", side_effect=RuntimeError("store unreachable")), \
+                mock.patch.object(executor, "_claim", return_value=(None, None)) as claim, \
+                self.assertRaises(RuntimeError):
+            tracer = agentic_trace.Tracer("c")
+            approval_id = "a1"
+            executor._approve({"approval_id": approval_id}, "token", {"id": "human"},
+                              tracer)
+        claim.assert_not_called()
+
+
+def _records(tracer):
+    # The AWS buffer holds (ms, record) pairs; the others hold records.
+    return [r[1] if isinstance(r, tuple) else r for r in tracer._buffer]
 
 
 if __name__ == "__main__":

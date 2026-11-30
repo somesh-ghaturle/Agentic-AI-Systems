@@ -566,7 +566,8 @@ class TestTheExecutorRunsOnlyWhatWasApproved(unittest.TestCase):
             invoked.append((action, payload))
             return {"ok": True}, False
 
-        with mock.patch.object(cosmos_io, "claim", return_value=(record, "pending")), \
+        with mock.patch.object(executor, "_halted", return_value=False), \
+                mock.patch.object(cosmos_io, "claim", return_value=(record, "pending")), \
                 mock.patch.object(cosmos_io, "record_outcome"), \
                 mock.patch.object(executor, "_resolve"), \
                 mock.patch.object(executor, "_invoke_write_tool", side_effect=invoke):
@@ -633,6 +634,54 @@ class TestTheWriteToolRequiresAnIdempotencyKey(unittest.TestCase):
         )
         self.assertFalse(result["ok"])
         self.assertIn("idempotency_key", json.dumps(result))
+
+
+class TestTheStopButton(unittest.TestCase):
+    """EU AI Act Art. 14(4)(e): one record halts every write, and removing it resumes them."""
+
+    def approve(self, item, approval_id="a1"):
+        tracer = agentic_trace.Tracer("c")
+        def get(approval_id):
+            return item if approval_id == "WRITES_HALTED" else {}
+
+        with mock.patch.object(cosmos_io, "get", side_effect=get), \
+                mock.patch.object(cosmos_io, "claim", return_value=(None, None)) as claim:
+            result = executor._approve(approval_id, "https://callback", {"id": "human"}, tracer)
+        return result, claim, tracer
+
+    def test_a_halt_record_stops_the_claim_and_the_write(self):
+        result, claim, _ = self.approve({"reason": "incident 42"})
+        self.assertEqual(result["status"], "halted")
+        claim.assert_not_called()
+
+    def test_the_halt_is_traced(self):
+        _, _, tracer = self.approve({"reason": "incident 42"})
+        events = [r.get("event_type") or r.get("event") for r in _records(tracer)]
+        self.assertIn("writes_halted", events)
+
+    def test_without_a_halt_record_the_claim_goes_ahead(self):
+        _, claim, _ = self.approve(None)
+        claim.assert_called_once()
+
+    def test_the_halt_record_can_never_be_claimed_as_an_approval(self):
+        result, claim, _ = self.approve(None, approval_id="WRITES_HALTED")
+        self.assertEqual(result["status"], "halted")
+        claim.assert_not_called()
+
+    def test_an_unreadable_store_runs_nothing(self):
+        unreachable = RuntimeError("store unreachable")
+        with mock.patch.object(cosmos_io, "get", side_effect=unreachable), \
+                mock.patch.object(cosmos_io, "claim", return_value=(None, None)) as claim, \
+                self.assertRaises(RuntimeError):
+            tracer = agentic_trace.Tracer("c")
+            approval_id = "a1"
+            executor._approve(approval_id, "https://callback", {"id": "human"}, tracer)
+        claim.assert_not_called()
+
+
+def _records(tracer):
+    # The AWS buffer holds (ms, record) pairs; the others hold records.
+    return [r[1] if isinstance(r, tuple) else r for r in tracer._buffer]
 
 
 if __name__ == "__main__":
