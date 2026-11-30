@@ -7,8 +7,35 @@ example. The detailed record of why each change was made is
 
 ## Unreleased
 
-Phase 2 of [docs/NEXT-PHASES-PLAN.md](docs/NEXT-PHASES-PLAN.md). Nothing here was planned or
-applied against a real cloud account; it passes the same static checks as the rest of the trees.
+Phases 2 and 3 of [docs/NEXT-PHASES-PLAN.md](docs/NEXT-PHASES-PLAN.md). Nothing here was
+planned or applied against a real cloud account; it passes the same static checks as the rest
+of the trees.
+
+### Changed in phase 3 — read before re-copying a handler tree
+
+- **Azure function routes now match the URLs their callers use**: `/api/validate`,
+  `/api/execute` and `/api/trace`. Before, they were `/api/approval_validator`,
+  `/api/approval_executor` and `/api/emit_trace`, and every call to them returned 404. A copy
+  that calls the old paths needs updating.
+- **The Azure workflow's success record sends the model step's response under `decision`**,
+  so `cost_usd` and `total_tokens` reach the daily cost alert. The rejection record now sends
+  `outcome = "rejected"`, which was being stored as unknown.
+- **Both Azure Cosmos accounts, approvals and state, have account keys off**
+  (`local_authentication_enabled = false`). Anything that reached them with a key or
+  connection string stops working. Use a managed identity, as `shared/cosmos_io.py` does.
+- **Every tree's trace records carry `ts_ms`**, and each executor emits `approval_claimed`,
+  with the approver's `user_id`, before it invokes the write tool. Both are additive, and no
+  alert reads either. trace-eval needs both to grade a tree's traces.
+
+### Added in phase 3
+
+- `examples/trace-eval/traceeval/export.py`, which maps any tree's trace records onto the
+  schema trace-eval grades. Tool access fails closed: only named read tools count as reads.
+- Two approval-fatigue warnings in trace-eval, and `examples/trace-eval/fatigue.py`.
+- `examples/self-healing-pipeline/`, in which a model may propose a schema repair and never
+  apply one.
+- A mapping in [COMPLIANCE.md](COMPLIANCE.md) from each control to the EU AI Act, the NIST AI
+  RMF, and the test that shows it.
 
 ### Changed — read before re-copying the Azure tree
 

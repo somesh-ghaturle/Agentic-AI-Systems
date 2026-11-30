@@ -114,7 +114,6 @@ skip-check:
   - CKV2_AWS_62    # S3 event notifications — needs a subscriber
   - CKV_GCP_62     # GCS access logging — needs a second bucket to log into
   - CKV_AZURE_33   # Storage queue logging — needs a diagnostic setting per service
-  - CKV2_AZURE_20  # Storage table read logging — same
   - CKV2_AZURE_21  # Storage blob read logging — same
   - CKV_AZURE_202  # Service Bus managed identity — the namespace has no data-plane client here
 

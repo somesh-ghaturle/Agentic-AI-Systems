@@ -157,8 +157,17 @@ Two mappings are worth explaining because the obvious choice was rejected:
 
 Before this can be applied to a real subscription:
 
-1. **The Logic App workflow definition.** `modules/orchestration` creates the workflow and attaches the orchestrator identity, but the workflow body — call retrieve, call the model step, call the validator, suspend on the approval callback — is not written. Without it there is no orchestrator, only the identity one would run as.
+1. **The Logic App workflow has never run.** `modules/orchestration` defines the whole path as Logic App actions: call retrieve, call the model step, check the loop bound, call the validator, suspend on the approval webhook, and record the outcome. (This item used to say the body was not written. It is written.) It is checked offline by `terraform validate`, tflint, checkov and `src/tests/test_wiring.py`. Whether the webhook suspension and its callbacks behave as written is unproven until it runs in a real subscription (P2.1 in [the plan](../../docs/NEXT-PHASES-PLAN.md)).
 2. **Trace emission from the handlers.** `modules/observability` creates the workspace, routes the function apps and the Logic App into it with diagnostic settings, and defines five alert rules — loop bound, schema failures, abandoned approvals, daily cost, and the Entra write-boundary audit. Every one of them reads `FunctionAppLogs` and parses the `Message` column as JSON, so they stay at zero until handlers actually emit structured traces. `src/shared/agentic_trace.py` does that, and `src/tests/` asserts the field names match; what is untested is the end-to-end path, which needs a real deployment.
+
+   To grade these traces offline, export them with
+   [`examples/trace-eval/traceeval/export.py`](../../examples/trace-eval/README.md#traces-from-the-deployed-trees).
+   It relies on two things a custom handler can drop by accident: the `ts_ms` field
+   `shared/agentic_trace.py` adds to every record, and the executor's `approval_claimed`
+   record, emitted before the write with the approver's `user_id`. Without the claim, every
+   approved write grades as unauthorized, because the only approval left is the receipt
+   written after it.
+
 3. **Globally unique resource names.** Key Vault, Cosmos, and every storage account name in this stack is derived deterministically from `project`. Those namespaces are global to Azure, not scoped to your subscription, so two teams using the same `project` value collide at apply time.
 4. **Private endpoints.** `modules/knowledge` provisions one; Cosmos, Service Bus, Key Vault, and the OpenAI account do not have one yet. Every `*_public_network_access_enabled` variable therefore still defaults to `true`, and closing them needs both the endpoints and a function plan that can join the VNet — the Y1 consumption plan used in dev cannot.
 

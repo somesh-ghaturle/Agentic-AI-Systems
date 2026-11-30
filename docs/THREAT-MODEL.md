@@ -110,7 +110,11 @@ stating rather than glossing:
    approving a plausible-looking malicious write. Argument fingerprinting guarantees that what
    executes is what was shown — it guarantees nothing about whether what was shown should have
    been approved. Approval fatigue is therefore a security property of the deployment, not a UX
-   concern, and this repository does not address it.
+   concern. Nothing here *prevents* it. Since P3.4, trace-eval *detects* two of its signs after
+   the fact: an approval claimed seconds after its proposal (`approval_had_time_to_be_read`),
+   and one approver clearing many in a short window (`approval_bursts`). Both are warnings
+   with untuned thresholds. They tell the owner of the gate where to look. They do not stop a
+   rubber stamp from executing.
 
 2. **Reads are not gated at all, in any tree.** An injected model can call every read tool
    with arbitrary arguments. If those tools reach customer records, that is an exfiltration
