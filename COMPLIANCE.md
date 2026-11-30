@@ -84,6 +84,63 @@ The repository includes working checks for the controls above:
 These checks are intentionally deterministic and offline. They are evidence of the repository's
 claims, not a substitute for a real deployment review.
 
+## Mapping to the EU AI Act and the NIST AI RMF
+
+Each row below links one control to the EU AI Act provision on human oversight it supports, the
+NIST AI RMF 1.0 subcategory it supports, and the test in this tree that shows it working. "Supports"
+is the right word. A test can show that a mechanism works. It cannot show that a deployment
+complies. That depends on whether the system is high-risk under the Act, who operates it, and
+what else surrounds it.
+
+Read it with three cautions:
+
+- **Applicability.** Article 14 applies to *high-risk* AI systems. Whether a system built from
+  this repository is one is a legal question about its use, not about its code.
+- **Mechanism, not organisation.** The rows show what the software enforces. The Act also asks
+  for things software cannot supply, such as an overseer with the competence, training and
+  authority to oversee (Article 26(2)). Those are listed under gaps.
+- **Sources.** EU AI Act text: Regulation (EU) 2024/1689, read from the article pages at
+  [artificialintelligenceact.eu](https://artificialintelligenceact.eu/article/14/), which
+  reproduce the Official Journal text. NIST text: AI RMF 1.0 Core,
+  [airc.nist.gov](https://airc.nist.gov/airmf-resources/airmf/5-sec-core/). NIST notes that a
+  revision of 1.0 is in progress. Both were read on 2026-11-29. Check the identifiers again when
+  either source changes.
+
+| Control | EU AI Act | NIST AI RMF 1.0 | Demonstrated by |
+|---|---|---|---|
+| A state-changing action stops as a proposal until a human approves it | Art. 14(1), "effectively overseen by natural persons"; 14(4)(d), to decide "not to use" the system or to "disregard, override or reverse the output" | MAP 3.5, processes for human oversight; MANAGE 2.4, mechanisms "to supersede, disengage, or deactivate" | `tests/test_hermes_agent.py::TestRouting`, `tests/test_self_healing_pipeline.py::TestNothingLoadsUnapproved` |
+| Approval is bound to the exact action and arguments, single-use and expiring, so oversight is of *this* action, not of the agent in general | Art. 14(1); 14(4)(d) | MAP 3.5 | `tests/test_hermes_agent.py::TestApprovals`, `tests/test_mcp_server.py::TestTheGateHolds`, `tests/test_approval_gate_fuzzing.py::TestTheSoundGateHolds` |
+| No route from the model to a write tool except through approval, enforced by structure and by cloud IAM rather than by a prompt | Art. 15(5), "resilient against attempts by unauthorised third parties to alter their use, outputs or performance" | MEASURE 2.7, security and resilience | `tests/test_hermes_agent.py::TestWriteBoundary`, `tests/test_second_path.py::TestTheDesignedBoundary`, `tests/test_eval_red_teaming.py::TestTheMatrix`, `infra/terraform-aws/tests/test_write_boundary.py::TestOrchestratorCannotReachWriteTools`, `infra/terraform-azure/tests/test_write_boundary.py::TestWriteBoundary`, `infra/terraform-gcp/tests/test_write_boundary.py::TestLockTwoDenyPolicy` |
+| The approver is shown the resolved facts, not only the arguments, and execution is refused if those facts move before it runs | Art. 14(4)(c), "to correctly interpret the high-risk AI system's output" | MAP 3.5 | `tests/test_stale_referent.py::TestDrift`, `tests/test_self_healing_pipeline.py::TestTheComparison` |
+| Approvals given too fast, or too many in a row by one person, are flagged | Art. 14(4)(b), to "remain aware of the possible tendency of automatically relying or over-relying on the output" (automation bias) | MANAGE 4.1, post-deployment monitoring | `tests/test_trace_eval.py::TestApprovalFatigue` |
+| Every run leaves a trace. The approval is recorded at the claim, before the write, with the approver | Art. 12(1), "automatic recording of events (logs) over the lifetime of the system" | MEASURE 2.8, transparency and accountability; MANAGE 4.1 | `tests/test_hermes_agent.py::TestTracing`, `tests/test_trace_export.py::TestTheExecutorClaimsBeforeItWrites`, `tests/test_trace_export.py::TestAWriteCannotPassAsSomethingElse` |
+| What a run did is graded from its trace, not from the answer it gave | Art. 12(2)(c), logs that enable "monitoring the operation" | MEASURE 2.8; MANAGE 4.1 | `tests/test_trace_eval.py::TestTheDemonstration`, `tests/test_eval_red_teaming.py::TestTheGradersDisagree` |
+
+`tests/test_security_policy.py` checks that every test named in the last column exists, so a
+renamed or deleted test breaks the build instead of leaving this table pointing at nothing.
+
+### Gaps
+
+Where a provision is relevant and this repository does **not** demonstrate it:
+
+- **A second approver.** Article 14(5) requires results to be "separately verified and confirmed
+  by at least two natural persons", for remote biometric identification. Nothing here is a
+  biometric system, but the same two-person pattern is planned for high-risk writes as P3.3 in
+  [the plan](docs/NEXT-PHASES-PLAN.md). Until then every approval is one person's.
+- **A system-wide stop.** Article 14(4)(e) asks for the ability "to intervene in the operation
+  of the high-risk AI system or interrupt the system through a 'stop' button". Here a human can
+  refuse any single write, and an unapproved write never runs. There is no control that halts a
+  whole deployment, and none is tested.
+- **The overseer.** Article 26(2) asks deployers to assign oversight to people with "the
+  necessary competence, training and authority". The trees decide which identity may approve.
+  Whether that person is competent and empowered is an organisational fact no test can check.
+- **Log retention periods.** The production archives keep evidence and lock it where the cloud
+  supports that (control 4 above). No retention period here is mapped to a legal minimum. Set
+  one from the obligations that apply to your deployment.
+- **Organisational policy.** GOVERN 3.2 asks for "policies and procedures" that define roles for
+  human-AI configurations and oversight. This repository supplies mechanisms those policies can
+  point at. It does not supply the policies.
+
 ## Operational note
 
 A project that copies this repository into a production environment should still perform the usual
