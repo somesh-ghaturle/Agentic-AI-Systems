@@ -225,6 +225,14 @@ with the documented fields:
 `cost_usd` and `total_tokens` belong on the terminal record only — emitting them per step
 multiply-counts them.
 
+To grade these traces offline, export them with
+[`examples/trace-eval/traceeval/export.py`](../../examples/trace-eval/README.md#traces-from-the-deployed-trees).
+It relies on two things a custom handler can drop by accident: the `ts_ms` field
+`shared/agentic_trace.py` adds to every record, and the executor's `approval_claimed`
+record, emitted before the write with the approver's `user_id`. Without the claim, every
+approved write grades as unauthorized, because the only approval left is the receipt
+written after it.
+
 The orchestrator's own records — the terminal outcome of a request, the loop bound firing
 — are produced by states inside the state machine, and a state machine writes to its
 execution log group rather than to the trace group. They reach the filters through the

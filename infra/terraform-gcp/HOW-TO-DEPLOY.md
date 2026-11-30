@@ -206,6 +206,14 @@ The fields the metrics expect:
 `cost_usd` must appear **only** on the terminal record — the metric sums whatever it is
 given.
 
+To grade these traces offline, export them with
+[`examples/trace-eval/traceeval/export.py`](../../examples/trace-eval/README.md#traces-from-the-deployed-trees).
+It relies on two things a custom handler can drop by accident: the `ts_ms` field
+`shared/agentic_trace.py` adds to every record, and the executor's `approval_claimed`
+record, emitted before the write with the approver's `user_id`. Without the claim, every
+approved write grades as unauthorized, because the only approval left is the receipt
+written after it.
+
 ### Read tools
 
 Return quickly and do not mutate anything. `retrieve` applies tenant scoping as a namespace

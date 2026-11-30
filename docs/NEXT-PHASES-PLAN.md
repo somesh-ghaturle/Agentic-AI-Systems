@@ -1,8 +1,8 @@
 # Next phases plan
 
 The work list after the 2026-11-16 review. The "fix now" and "can be better" items and phase 2
-are finished and recorded here with what was done. Phase 3 is the open plan, along with one
-step of phase 2 that needs a cloud account.
+are finished and recorded here with what was done. Phase 3 is mostly done. Its two open items
+and one step of phase 2 each wait on something outside the repository; see [Order](#order).
 [ENHANCEMENT-PLAN.md](ENHANCEMENT-PLAN.md) is the record of earlier work and
 [ROADMAP.md](../ROADMAP.md) is the direction.
 
@@ -344,14 +344,14 @@ the error and the timing, and the next scheduled Dependabot run is what proves t
 
 ## Phase 3 — go deeper on the theme
 
-| ID | Item | Why |
-| --- | --- | --- |
-| P3.1 | One trace schema across the trees | Lets `trace-eval` grade real traces from any deployed tree |
-| P3.2 | A larger evaluation set | Seven hand-written cases show a method, not a result |
-| P3.3 | Two-person approval | Strengthens the human gate for the highest-risk writes |
-| P3.4 | Approval fatigue | A gate that is clicked through is not a gate |
-| P3.5 | Compliance mapping | Makes the evidence model usable in a regulated review |
-| P3.6 | Switch off account keys on the Azure approvals account | The audit trail should not have a key path nothing needs |
+| ID | Item | Why | Status |
+| --- | --- | --- | --- |
+| P3.1 | One trace schema across the trees | Lets `trace-eval` grade real traces from any deployed tree | Done |
+| P3.2 | A larger evaluation set | Seven hand-written cases show a method, not a result | **Open.** Needs a model API key |
+| P3.3 | Two-person approval | Strengthens the human gate for the highest-risk writes | **Open.** Changes `modules/approval`; needs a human's sign-off first |
+| P3.4 | Approval fatigue | A gate that is clicked through is not a gate | Done |
+| P3.5 | Compliance mapping | Makes the evidence model usable in a regulated review | Done |
+| P3.6 | Switch off account keys on the Azure approvals account | The audit trail should not have a key path nothing needs | Done |
 
 **P3.1 — Trace schema.** Trace field names differ per tree today because each provider's
 queries match different ones. Define one schema (the OpenTelemetry GenAI conventions are the
@@ -464,7 +464,12 @@ teaching a property the existing four do not.
 
 ## Order
 
-1. Phase 3 in table order. P3.1 first, because it is the item that connects the examples to
-   the infrastructure. P3.6 is small and can go alongside it.
-2. P2.1, deferred, whenever a sandbox cloud account is available. Nothing in phase 3 waits
+P3.1, P3.4, P3.5 and P3.6 are done. Each of the three items left is blocked on something
+outside the repository:
+
+1. **P3.3**, once a human signs off on changing `modules/approval`. It is the write boundary,
+   so an agent does not start it unasked. When P3.3 declares risk tiers, P3.4's review floor
+   should scale with the tier.
+2. **P3.2**, once a model API key is available for an opt-in script kept out of CI.
+3. **P2.1**, deferred, whenever a sandbox cloud account is available. Nothing in phase 3 waits
    on it.
