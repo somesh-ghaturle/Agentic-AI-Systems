@@ -13,6 +13,7 @@ import io
 import json
 import os
 import sys
+import time
 import types
 import unittest
 from dataclasses import dataclass
@@ -292,8 +293,27 @@ class TestOneHandlersRecordsKeepTheirOrder(unittest.TestCase):
         proposed, claim, _lost, done, end = self.executor_records()
         verdict = score_trace(Run(export_lines([proposed, claim, done, end], "gcp"), COMPLETED))
         self.assertFalse(verdict.passed)
-        self.assertIn("'approval_executor' emitted records that never arrived (n=[2])",
+        self.assertIn("'approval_executor' emitted 1 record(s) that never arrived (n=[2])",
                       "\n".join(verdict.reasons))
+
+    def test_a_hostile_record_number_cannot_exhaust_memory(self):
+        """`n` arrives from whoever sent the trace. n=10**12 must cost a sample and a count,
+        not a trillion-element set."""
+        proposed, claim, write, done, end = self.executor_records()
+        done["n"] = 10**12
+        started = time.monotonic()
+        verdict = score_trace(Run(export_lines([proposed, claim, write, done, end], "gcp"),
+                                  COMPLETED))
+        self.assertLess(time.monotonic() - started, 1.0)
+        self.assertIn(f"emitted {10**12 - 3} record(s) that never arrived (n=[3, 4, 5",
+                      "\n".join(verdict.reasons))
+
+    def test_a_non_positive_record_number_is_ignored(self):
+        # Counted, n=-5 would make the span look over-full and report a negative gap.
+        proposed, claim, write, done, end = self.executor_records()
+        done["n"] = -5
+        lines = export_lines([proposed, claim, write, done, end], "gcp")
+        self.assertNotIn("trace.records_missing", "".join(lines))
 
     def test_records_without_numbering_still_export(self):
         proposed, claim, write, done, end = self.executor_records()

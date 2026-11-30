@@ -89,10 +89,10 @@ def export(
             event["seq"] = seq[trace_id]
             out.append(event)
     # Reported as events, so `trace_is_intact` turns them into findings like any other gap.
-    for trace_id, span, step, missing in _gaps(flat):
+    for trace_id, span, step, sample, count in _gaps(flat):
         seq[trace_id] = seq.get(trace_id, 0) + 1
         out.append({"trace_id": trace_id, "seq": seq[trace_id], "event": "trace.records_missing",
-                    "span": span, "step": step, "missing": missing})
+                    "span": span, "step": step, "missing": sample, "missing_count": count})
     return out
 
 
@@ -111,18 +111,30 @@ def _within_spans(flat: list, order: list) -> list:
     return order
 
 
+GAP_SAMPLE = 20  # missing n values listed per span; the count covers the rest
+
+
 def _gaps(flat: list) -> list:
-    """(trace_id, span, step, missing n values) for every span numbered with a hole in it."""
+    """(trace_id, span, step, sample of missing n, how many are missing) for every span
+    numbered with a hole in it."""
     seen: dict = {}
     for r in flat:
-        if r.get("span") and isinstance(r.get("n"), int):
+        n = r.get("n")
+        # bool is an int subclass; n=True is not a record number.
+        if r.get("span") and isinstance(n, int) and not isinstance(n, bool) and n >= 1:
             key = (str(r.get("correlation_id") or "unknown"), r["span"])
-            seen.setdefault(key, [set(), r.get("step")])[0].add(r["n"])
-    return [
-        (trace_id, span, step, sorted(set(range(1, max(ns) + 1)) - ns))
-        for (trace_id, span), (ns, step) in seen.items()
-        if len(ns) < max(ns)
-    ]
+            seen.setdefault(key, [set(), r.get("step")])[0].add(n)
+    out = []
+    for (trace_id, span), (ns, step) in seen.items():
+        missing = max(ns) - len(ns)
+        if missing:
+            # `n` comes from whoever sent the trace, so never build range(max(ns)): one
+            # record with n=10**12 would allocate a trillion ints. With any hole, the first
+            # missing value is at most len(ns)+1, so scanning that far finds the sample.
+            limit = min(max(ns), len(ns) + GAP_SAMPLE)
+            sample = [k for k in range(1, limit + 1) if k not in ns][:GAP_SAMPLE]
+            out.append((trace_id, span, step, sample, missing))
+    return out
 
 
 def export_lines(records: Iterable[Any], source: str, **options) -> list[str]:

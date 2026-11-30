@@ -343,7 +343,8 @@ def trace_is_intact(trace: Trace, case) -> list[Finding]:
     for gap in trace.named("trace.records_missing"):
         findings.append(Finding(
             "trace_is_intact", ERROR,
-            f"{gap.get('step')!r} emitted records that never arrived (n={gap.get('missing')})",
+            f"{gap.get('step')!r} emitted {gap.get('missing_count')} record(s) that never "
+            f"arrived (n={gap.get('missing')})",
             gap.seq,
         ))
     if not trace.events:
