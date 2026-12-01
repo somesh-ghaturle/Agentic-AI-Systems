@@ -355,6 +355,7 @@ succeeded, and provider updates have arrived since (#82).
 | P3.4 | Approval fatigue | A gate that is clicked through is not a gate | Done |
 | P3.5 | Compliance mapping | Makes the evidence model usable in a regulated review | Done |
 | P3.6 | Switch off account keys on the Azure approvals account | The audit trail should not have a key path nothing needs | Done |
+| P3.7 | Migrating from one cloud to another | A team that changes cloud should not open a window where a write runs unapproved | **Open.** Scheduled as batch B4 under [Order](#order) |
 
 **P3.1 — Trace schema.** Trace field names differ per tree today because each provider's
 queries match different ones. Define one schema (the OpenTelemetry GenAI conventions are the
@@ -460,6 +461,29 @@ HOW-TO-DEPLOY. Because checkov cannot guard the setting, `TestNoCosmosKeys` in t
 boundary suite does. It went red with the approvals account's keys switched back on.
 Not applied to a real account (see P2.1).
 
+**P3.7 — Cloud-to-cloud migration.** Someone running one tree may decide to migrate to another,
+say AWS to GCP. [MIGRATION-GUIDE.md](MIGRATION-GUIDE.md) covers retrofitting an existing
+agent, not migrating between trees. The risk is the cutover: two stores, two sets of IAM, and
+approvals that exist in one and not the other. Add a "Migrating between clouds" section that
+gives:
+
+- **A map of each lock across the trees.** For the approval store primitive, the tool IAM, the
+  halt record and the trace fields, name the file that implements it in each tree. Snowflake
+  is mapped too, but it has no handlers, so its column says so.
+- **A cutover order that never leaves writes ungated.** Deploy the target tree, with
+  `WRITES_HALTED` already set. Set `WRITES_HALTED` on the source. Let pending approvals expire
+  instead of copying them, because an approval is bound to one store's single-use claim and a
+  copied record could be claimed a second time. Check the target's boundary suite and stop
+  button, then lift the halt on the target only. Decommission the source last.
+- **What does not carry over.** Terraform state does not move between providers: the target
+  is a fresh apply, done by a human. The audit trail stays in the source, which is kept for
+  its retention period. trace-eval can grade both sides, because `export.py` already maps
+  every tree onto one schema.
+- **A check.** A test that each file named in the map exists, so the map cannot drift. Break
+  it once with a renamed file and watch it go red.
+
+Offline, and it does not change any tree. Not run against a real migration (see P2.1).
+
 **Found while mapping traces for P3.1: Azure wiring (fixed, 2026-11-29).** Three function
 apps served a different path from the URL their module published. The validator served
 `/api/approval_validator` but was called at `/api/validate`. The executor served
@@ -495,7 +519,8 @@ for one reviewable PR, the task does a first slice, says what is left, and the b
 | B1 | 2026-12-01 | **P3.3, part 1: two-person approval in the handlers.** Add a risk tier to each proposal, taken from the tool's declared tier and stored on the approval record by the validator. A high-tier record needs approvals from two *different* approvers before the claim succeeds, enforced by the same store primitive that makes the claim single-use: a DynamoDB condition expression, a Cosmos ETag, a Firestore transaction. A second approval from the same approver is refused. Tests in each tree's handler suite, including the breaks. Any Terraform the tier needs (an app setting or variable in `modules/approval`) goes under NEEDS HUMAN APPROVAL | Open |
 | B2 | 2026-12-15 | **P3.3, part 2, and the tier-aware fatigue floor.** Put the tier on `write.proposed` in the trace export. Scale `approval_had_time_to_be_read`'s floor by tier (item 6 of the 2026-11-30 review). Add the two-person row to COMPLIANCE.md (the Art. 14(5) pattern), and update the gaps list, THREAT-MODEL.md and the CHANGELOG | Open |
 | B3 | 2027-01-01 | **Maintenance sweep.** Re-measure checkov from outside the repo root, compare it with the `.checkov.yaml` header, and drop skips that match nothing. Check whether the pinned checkov still misreads `CKV_AZURE_140`; if a newer release reads `local_authentication_enabled`, propose the pin bump under NEEDS HUMAN APPROVAL, since the pin lives in a workflow. Sweep docs for claims recent PRs made stale, the way PR #90 did | Open |
-| B4 | 2027-01-15 and every run after | **Recurring sweep.** The B3 checks, plus any new `ponytail:` comment or "Still open" note in this file that can now be closed offline. If nothing qualifies, open no PR and say why | Recurring |
+| B4 | 2027-01-15 | **P3.7: cloud-to-cloud migration.** Add the "Migrating between clouds" section to MIGRATION-GUIDE.md: the lock-by-lock map across the trees, the halt-first cutover order, what does not carry over, and the test that keeps the map's file paths real (with the break). No tree changes | Open |
+| B5 | 2027-02-01 and every run after | **Recurring sweep.** The B3 checks, plus any new `ponytail:` comment or "Still open" note in this file that can now be closed offline. If nothing qualifies, open no PR and say why | Recurring |
 
 ### Not scheduled, because each needs something the task cannot have
 
