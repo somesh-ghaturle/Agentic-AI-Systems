@@ -36,27 +36,25 @@ resource "snowflake_table" "documents" {
   column {
     name     = "DOC_ID"
     type     = "VARCHAR(64)"
-    nullable = false
+    not_null = true
   }
   column {
     name     = "TITLE"
     type     = "VARCHAR(512)"
-    nullable = true
   }
   column {
     name     = "CONTENT"
     type     = "VARCHAR(16777216)"
-    nullable = false
+    not_null = true
   }
   column {
     name     = "SOURCE_URI"
     type     = "VARCHAR(2048)"
-    nullable = true
   }
   column {
     name     = "UPDATED_AT"
     type     = "TIMESTAMP_NTZ"
-    nullable = false
+    not_null = true
   }
 
   change_tracking = true
