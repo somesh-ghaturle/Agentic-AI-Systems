@@ -54,8 +54,8 @@ resource "snowflake_table" "archived_traces" {
     not_null = true
   }
   column {
-    name     = "PAYLOAD"
-    type     = "VARIANT"
+    name = "PAYLOAD"
+    type = "VARIANT"
   }
   column {
     name     = "EMITTED_AT"

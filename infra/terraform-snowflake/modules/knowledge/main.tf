@@ -39,8 +39,8 @@ resource "snowflake_table" "documents" {
     not_null = true
   }
   column {
-    name     = "TITLE"
-    type     = "VARCHAR(512)"
+    name = "TITLE"
+    type = "VARCHAR(512)"
   }
   column {
     name     = "CONTENT"
@@ -48,8 +48,8 @@ resource "snowflake_table" "documents" {
     not_null = true
   }
   column {
-    name     = "SOURCE_URI"
-    type     = "VARCHAR(2048)"
+    name = "SOURCE_URI"
+    type = "VARCHAR(2048)"
   }
   column {
     name     = "UPDATED_AT"

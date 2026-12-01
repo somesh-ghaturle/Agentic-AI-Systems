@@ -96,20 +96,20 @@ resource "snowflake_table" "traces" {
     not_null = true
   }
   column {
-    name     = "INPUT_TOKENS"
-    type     = "NUMBER(12,0)"
+    name = "INPUT_TOKENS"
+    type = "NUMBER(12,0)"
   }
   column {
-    name     = "OUTPUT_TOKENS"
-    type     = "NUMBER(12,0)"
+    name = "OUTPUT_TOKENS"
+    type = "NUMBER(12,0)"
   }
   column {
-    name     = "LATENCY_MS"
-    type     = "NUMBER(12,0)"
+    name = "LATENCY_MS"
+    type = "NUMBER(12,0)"
   }
   column {
-    name     = "PAYLOAD"
-    type     = "VARIANT"
+    name = "PAYLOAD"
+    type = "VARIANT"
   }
   column {
     name     = "EMITTED_AT"
