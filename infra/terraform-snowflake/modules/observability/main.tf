@@ -73,52 +73,48 @@ resource "snowflake_table" "traces" {
   column {
     name     = "TRACE_ID"
     type     = "VARCHAR(64)"
-    nullable = false
+    not_null = true
   }
   column {
     name     = "CORRELATION_ID"
     type     = "VARCHAR(64)"
-    nullable = false
+    not_null = true
   }
   column {
     name     = "EVENT_TYPE"
     type     = "VARCHAR(64)"
-    nullable = false
+    not_null = true
   }
   column {
     name     = "STEP"
     type     = "NUMBER(10,0)"
-    nullable = false
+    not_null = true
   }
   column {
     name     = "TERMINAL"
     type     = "BOOLEAN"
-    nullable = false
+    not_null = true
   }
   column {
-    name     = "INPUT_TOKENS"
-    type     = "NUMBER(12,0)"
-    nullable = true
+    name = "INPUT_TOKENS"
+    type = "NUMBER(12,0)"
   }
   column {
-    name     = "OUTPUT_TOKENS"
-    type     = "NUMBER(12,0)"
-    nullable = true
+    name = "OUTPUT_TOKENS"
+    type = "NUMBER(12,0)"
   }
   column {
-    name     = "LATENCY_MS"
-    type     = "NUMBER(12,0)"
-    nullable = true
+    name = "LATENCY_MS"
+    type = "NUMBER(12,0)"
   }
   column {
-    name     = "PAYLOAD"
-    type     = "VARIANT"
-    nullable = true
+    name = "PAYLOAD"
+    type = "VARIANT"
   }
   column {
     name     = "EMITTED_AT"
     type     = "TIMESTAMP_NTZ"
-    nullable = false
+    not_null = true
   }
 
   cluster_by = ["CORRELATION_ID"]

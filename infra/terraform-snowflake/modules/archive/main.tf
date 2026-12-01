@@ -41,32 +41,31 @@ resource "snowflake_table" "archived_traces" {
   column {
     name     = "TRACE_ID"
     type     = "VARCHAR(64)"
-    nullable = false
+    not_null = true
   }
   column {
     name     = "CORRELATION_ID"
     type     = "VARCHAR(64)"
-    nullable = false
+    not_null = true
   }
   column {
     name     = "EVENT_TYPE"
     type     = "VARCHAR(64)"
-    nullable = false
+    not_null = true
   }
   column {
-    name     = "PAYLOAD"
-    type     = "VARIANT"
-    nullable = true
+    name = "PAYLOAD"
+    type = "VARIANT"
   }
   column {
     name     = "EMITTED_AT"
     type     = "TIMESTAMP_NTZ"
-    nullable = false
+    not_null = true
   }
   column {
     name     = "ARCHIVED_AT"
     type     = "TIMESTAMP_NTZ"
-    nullable = false
+    not_null = true
   }
 
   data_retention_time_in_days = var.archive_retention_days
