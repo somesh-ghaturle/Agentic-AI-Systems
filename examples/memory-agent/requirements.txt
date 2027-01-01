@@ -1,4 +1,4 @@
 # Optional accelerators for production-sized stores; the example falls back to stdlib.
-faiss-cpu==1.16.0
+faiss-cpu==1.16.1
 networkx==3.7
-numpy==2.5.5
+numpy==2.6.0
